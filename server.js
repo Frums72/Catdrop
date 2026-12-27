@@ -110,7 +110,7 @@ async function bot() {
     for (const x of await tg('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message'] })) {
       off = x.update_id + 1; const m = x.message; if (m?.chat?.type !== 'private' || !m.text) continue;
       const id = String(m.from.id), r = refOf(m.text.split(' ')[1]); if (r && r !== id && !eng.u[id]) { refs.set(id, r); if (refs.size > 1e5) refs.delete(refs.keys().next().value); }
-      const text = m.text.startsWith('/id') ? `Deine Telegram-ID: ${id}` : 'Willkommen! Tippe auf den Knopf, um die App zu öffnen.\n\nAb 18 Jahren. Gespielt wird mit Spielguthaben ohne echten Wert.';
+      const text = m.text.startsWith('/id') ? `Deine Telegram-ID: ${id}` : 'Willkommen bei Catdrop! Tippe auf den Knopf, um die App zu öffnen.\n\nAb 18 Jahren. Gespielt wird mit Spielguthaben ohne echten Wert.';
       await tg('sendMessage', { chat_id: m.chat.id, text, ...(URL_ ? { reply_markup: { inline_keyboard: [[{ text: 'App öffnen', web_app: { url: URL_ } }]] } } : {}) }).catch(e => console.error(e.message));
     }
   } catch (e) { console.error('Bot:', String(e.message).replaceAll(TOKEN, '***')); await wait(4000); }
