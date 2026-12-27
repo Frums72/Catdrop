@@ -104,6 +104,20 @@ process.on('unhandledRejection', e => console.error('Unerwartet:', e));
 /* ---------- Telegram-Bot ---------- */
 const TG = env.TG_API || 'https://api.telegram.org', tg = async (m, b = {}) => { const r = await fetch(`${TG}/bot${TOKEN}/${m}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(40000) }), j = await r.json(); if (!j.ok) throw new Error(`${m}: ${j.description}`); return j.result; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/* ---------- Live-Preise vom offiziellen Marktplatz Fragment ----------
+   Eine Kollektion nach der anderen, jede etwa einmal pro Stunde. Es zählt das günstigste Festpreis-Angebot, Auktionen nicht. */
+const readFloor = (h, s) => { const L = []; for (const x of h.split('class="tm-grid-item"').slice(1)) { const v = /tm-grid-item-value[^>]*icon-ton"?>\s*([\d,.]+)/.exec(x); if (v && /tm-grid-item-status[^>]*>\s*For sale\s*</.test(x) && x.includes(`/gift/${s}-`)) L.push(Math.round(+v[1].replaceAll(',', '') * 1000)); } L.sort((a, b) => a - b); return L.length > 2 && L[0] < L[1] * .6 ? L[1] : L[0] || 0; }; // einzelnes Lockangebot überspringen
+let pi = 0, pe = 0; const tried = new Map(), PK = Object.keys(GIFTS), priceLoop = async () => {
+  let ms = 28000; try {
+    const last = k => tried.get(k) || eng.g.auto[k]?.at || 0, g = PK.reduce((a, b) => last(b) < last(a) ? b : a), s = GIFTS[g].n.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!last(g)) ms = 4000; tried.set(g, Date.now()); // beim ersten Start schneller füllen
+    const r = await fetch(`${env.PRICE_URL || 'https://fragment.com'}/gifts/${s}?sort=price_asc&filter=sale`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Catdrop price reader)' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('Status ' + r.status);
+    const p = readFloor(await r.text(), s); if (!p) throw new Error('kein Angebot gefunden: ' + s); if (eng.market(g, p) === 'wait') tried.set(g, Date.now() - 27e5); pe = 0; if (++pi % 126 === 0 || pi === 1) console.log(`Preise: ${pi} gelesen, zuletzt ${GIFTS[g].n} ${p / 1000}`);
+  } catch (e) { if (++pe === 1 || pe % 50 === 0) console.error('Preise:', String(e.message).slice(0, 120)); ms = Math.min(6e5, 30000 * pe); }
+  setTimeout(priceLoop, ms);
+};
+if (PROD || env.PRICE_URL) setTimeout(priceLoop, 3000);
+
 // Backpack: nur dieses eine Konto darf sich als Lager verbinden (jeder könnte den Bot sonst mit seinem Konto verknüpfen)
 const BP = (env.BACKPACK || 'catdropbackpack').replace('@', '').toLowerCase(); let bpBusy = 0;
 const bpSync = async () => {

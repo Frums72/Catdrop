@@ -37,7 +37,7 @@ Schreib deinem Bot `/start` und tippe auf **App öffnen**. Den Admin-Bereich fin
 - Eigene Box-Bilder kommen in `public/img/boxes/`: zum Beispiel `farm.webp`, `free24.webp`, `winter.webp`. Die Namen aller 28 Boxen stehen in `public/engine.js` ganz oben unter `BOXES`.
 
 ## Preise ändern
-Einzelne Preise änderst du im Admin-Bereich. Die Box-Chancen passen sich automatisch an.
+Die Preise kommen automatisch von Fragment, jede Kollektion etwa einmal pro Stunde. Sprünge über 25 % gelten erst nach drei gleichen Messungen, Sprünge über das Dreifache musst du im Admin-Bereich bestätigen. Ein von Hand gesetzter Preis bleibt, bis du „Use live“ antippst. Die Box-Chancen passen sich automatisch an.
 
 ## Wichtig
 - Lass in Railway nur **eine** Instanz laufen (Replicas: 1), sonst laufen die Spiele auseinander.

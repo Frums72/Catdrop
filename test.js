@@ -43,3 +43,10 @@ test('NFT-Auszahlung: nur aus dem Lager, nichts doppelt, Admin entscheidet', () 
   e.act('2', 'wreq', { i: x.i }); const w = e.g.wd[0].id; e.act('1', 'adm', { do: 'wd', w, ok: true }); assert.equal(e.g.stock['swiss-watch'], undefined); assert.equal(u.inv.length, 1); assert.throws(() => e.act('1', 'adm', { do: 'wd', w, ok: false })); assert.equal(e.me(u).wd[0].st, 'sent');
   e.act('1', 'adm', { do: 'stock', g: 'swiss-watch', n: 1 }); e.act('2', 'wreq', { i: y.i }); e.act('1', 'adm', { do: 'wd', w: e.g.wd[0].id, ok: false }); assert.equal(u.inv.length, 1); assert.equal(e.freeStock('swiss-watch'), 1); assert.ok(saved.g.wd.length === 2);
 });
+test('Live-Preise: kleine Änderung sofort, große erst bestätigt, extreme nur per Admin, von Hand gesetzt bleibt', () => {
+  const { e, go } = mk(), a = usr(e, 1), g = 'swiss-watch'; assert.equal(e.market(g, 110000), 'ok'); assert.equal(e.price(g), 110000); for (const x of [0, -1, 1.5, NaN, 99, '5000', 1e12]) assert.equal(e.market(g, x), 'bad'); assert.equal(e.market('constructor', 5000), 'bad');
+  assert.equal(e.market(g, 200000), 'wait'); assert.equal(e.price(g), 110000); assert.equal(e.market(g, 200000), 'wait'); assert.equal(e.market(g, 200000), 'wait'); go(19e5); assert.equal(e.market(g, 201000), 'ok'); assert.equal(e.price(g), 201000);
+  for (let i = 0; i < 5; i++) { assert.equal(e.market(g, 1000), 'wait'); go(10e5); } assert.equal(e.price(g), 201000); const r = e.act('1', 'adm', { do: 'price', g, auto: true, take: true }); assert.equal(e.price(g), 1000); assert.equal(r.px.odd.length, 0);
+  e.act('1', 'adm', { do: 'price', g, p: 77000 }); e.market(g, 1100); assert.equal(e.price(g), 77000); e.act('1', 'adm', { do: 'price', g, auto: true }); assert.equal(e.price(g), 1100);
+  for (const b of e.boxPub()) for (const k of b.boost) assert.ok(Math.abs(b.t[k].rows.reduce((s, x) => s + x.p, 0) + b.t[k].rest - 1) < 1e-9);
+});
