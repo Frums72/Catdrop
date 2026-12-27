@@ -27,7 +27,7 @@ const seed = () => hex(crypto.getRandomValues(new Uint8Array(24)));
 
 /* ---------- Einstellungen ---------- */
 export const CFG = {
-  start: 25000, minBet: 100, maxBet: 1000000, topDay: 100000,
+  start: 0, freeNeed: 5000, minBet: 100, maxBet: 1000000, topDay: 100000,
   rocket: { edge: .96, k: .00013, wait: 8000, pause: 3500, max: 1000 },
   pvp: { count: 15000, spin: 7500, fee: .05 },
   mines: { edge: .96 }, race: { open: 15000, run: 14000, pause: 6000 }, upgrade: { edge: .95, max: .8, min: .001 },
@@ -41,8 +41,8 @@ export const PLINKO = {
 // Boxen: Name, Preis in GRAM, Farbe, Gifts. Die ersten fünf Gifts sind auf dem Bild (das erste in der Mitte).
 // Die Chancen berechnen sich automatisch aus den aktuellen Gift-Preisen.
 export const BOOST = [1, 2, 3, 5, 10, 20, 50, 100];
-export const BOXES = Object.fromEntries(`free24|Free 24h|0.1|#f5b524||nail-bracelet bonded-ring signet-ring diamond-ring snoop-dogg spring-basket pretty-posy mousse-cake fresh-socks money-pot mood-pack whip-cupcake ice-cream vice-cream instant-ramen chill-flame
-free|Free|0.1|#22a876||neko-helmet lol-pop spy-agaric tama-gadget desk-calendar durovs-glasses astral-shard perfume-bottle swiss-watch vintage-cigar snoop-dogg witch-hat swag-bag timeless-book stellar-rocket love-candle fine-pen jolly-chimp light-sword lush-bouquet input-key victory-medal happy-brownie mood-pack mirage-lamp
+export const BOXES = Object.fromEntries(`free24|Daily|0.1|#f5b524||nail-bracelet bonded-ring signet-ring diamond-ring snoop-dogg spring-basket pretty-posy mousse-cake fresh-socks money-pot mood-pack whip-cupcake ice-cream vice-cream instant-ramen chill-flame
+free|Promo|0.1|#22a876||neko-helmet lol-pop spy-agaric tama-gadget desk-calendar durovs-glasses astral-shard perfume-bottle swiss-watch vintage-cigar snoop-dogg witch-hat swag-bag timeless-book stellar-rocket love-candle fine-pen jolly-chimp light-sword lush-bouquet input-key victory-medal happy-brownie mood-pack mirage-lamp
 farm|Farm|0.1|#6d4bd8||plush-pepe ion-gem diamond-ring precious-peach heart-locket durovs-cap swiss-watch toy-bear eternal-rose flying-broom hanging-star winter-wreath candy-cane spy-agaric berry-box money-pot love-candle snoop-cigar creamy-bowl whip-cupcake lol-pop ice-cream
 winter|Winter|3.5|#3a5bd8|LIMITED|resistance-dog ion-gem artisan-brick snow-mittens crystal-ball snow-globe santa-hat sleigh-bell jingle-bells winter-wreath ginger-cookie xmas-stocking candy-cane spiced-wine holiday-drink
 hell|Hell|10|#d8431f|NEW|resistance-dog voodoo-doll precious-peach evil-eye tama-gadget hex-pot sharp-tongue mad-pumpkin love-potion electric-skull skull-flower flying-broom chill-flame
@@ -68,7 +68,8 @@ kitty|Kitty|20|#9ad82a||scared-cat mad-pumpkin swiss-watch sharp-tongue top-hat 
 cap|Cap|25|#c8ccd8||durovs-cap ion-gem precious-peach neko-helmet scared-cat bow-tie liberty-figure input-key
 epic|Epic|50|#2fc04a||plush-pepe perfume-bottle ion-gem precious-peach durovs-cap swiss-watch toy-bear trapped-heart
 vip|VIP|60|#f0b81f||algorithm-cup gem-signet swiss-watch mini-oscar loot-bag nail-bracelet diamond-ring toy-bear
-elite|Elite|125|#8a3fe0||plush-pepe astral-shard heart-locket ion-gem precious-peach durovs-cap swiss-watch resistance-dog loot-bag mighty-arm`.split('\n').map(l => { const [id, n, p, c, tag, g] = l.split('|'); return [id, { n, p: Math.round(p * 1000), c, tag, g: g.split(' '), boost: id === 'farm' ? BOOST : [1], ...(id === 'free24' ? { free: 1 } : id === 'free' ? { code: 1 } : id === 'farm' ? { none: 1 } : {}) }]; }));
+release|Release|3|#f5b524||durovs-cap swiss-watch astral-shard genie-lamp crystal-ball ion-gem perfume-bottle diamond-ring toy-bear signet-ring magic-potion top-hat sharp-tongue party-sparkler lol-pop
+elite|Elite|125|#8a3fe0||plush-pepe astral-shard heart-locket ion-gem precious-peach durovs-cap swiss-watch resistance-dog loot-bag mighty-arm`.split('\n').map(l => { const [id, n, p, c, tag, g] = l.split('|'); return [id, { n, p: Math.round(p * 1000), c, tag, g: g.split(' '), boost: id === 'farm' ? BOOST : [1], ...(id === 'free24' ? { free: 1 } : id === 'free' ? { code: 1 } : id === 'farm' ? { none: 1 } : id === 'release' ? { key: 1 } : {}) }]; }));
 // sec: lim = jeden Tag neu, day = täglich, ext = einmalig
 const TASKS = [
   { id: 'pvp', sec: 'lim', n: 25, t: 'Place 25 PvP bets', tk: 250, go: 'pvp', b: 'Go', i: 'sw' },
@@ -85,10 +86,23 @@ const TASKS = [
   { id: 'tday', sec: 'ext', n: 100, t: 'Complete 100 daily tasks', tk: 250, go: 'earn', b: 'Start', i: 'cal' }
 ];
 // VIP-Stufen: Gesamteinsatz, Tickets, Bonus in GRAM
+/* Release-Event: 12 Tage. Jeden Tag 3 von 6 Aufgaben schaffen, dann öffnet sich das Tagesgeschenk.
+   Alle Belohnungen sind Tickets und Schlüssel für die Release Box und müssen erspielt werden. */
+export const EV = {
+  days: 12, need: 3,
+  tasks: [
+    { id: 'evbox', n: 5, t: 'Open 5 paid boxes', go: 'home', i: 'gift' }, { id: 'evrk', n: 3, t: 'Cash out 3 times in Rocket at x2 or more', go: 'rocket', i: 'rk' },
+    { id: 'evpl', n: 5, t: 'Drop 5 balls in Plinko', go: 'plinko', i: 'cal' }, { id: 'evmi', n: 2, t: 'Win 2 games of Mines', go: 'mines', i: 'timer' },
+    { id: 'evpvp', n: 1, t: 'Play a PvP battle', go: 'pvp', i: 'sw' }, { id: 'evup', n: 1, t: 'Try to upgrade a gift', go: 'upgrade', i: 'up' }
+  ], min: 500, // zählt ab diesem Einsatz (0,5 GRAM)
+  gift: d => ({ tk: 40 + d * 10, k: (d + 1) % 4 === 0 ? 1 : 0 }),
+  streak: [{ n: 3, tk: 100, k: 0 }, { n: 7, tk: 250, k: 1 }, { n: 12, tk: 500, k: 2 }],
+  turn: [{ n: 'Iron', v: 50000, tk: 25, k: 0 }, { n: 'Silver', v: 250000, tk: 100, k: 0 }, { n: 'Gold', v: 1000000, tk: 300, k: 1 }, { n: 'Diamond', v: 5000000, tk: 1000, k: 2 }]
+};
 export const VIP = [['Iron', 1000, 1000, 0], ['Bronze', 5000, 2500, 10], ['Silver', 10000, 5000, 25], ['Gold', 25000, 10000, 50], ['Platinum', 50000, 25000, 100], ['Diamond', 250000, 100000, 500], ['Obsidian', 1000000, 500000, 2500]].map(([n, t, tk, g]) => ({ n, t: t * 1000, tk, g: g * 1000 }));
 const vip = t => VIP.reduce((a, v, i) => t >= v.t ? i : a, -1);
 const GIVES = [
-  { k: 'w', every: 6048e5, n: 50, max: 250000, name: 'New Year Giveaway', big: 1 },
+  { k: 'w', every: 6048e5, n: 50, max: 250000, name: 'Release Giveaway', big: 1 },
   { k: 'h', every: 36e5, n: 12, max: 20000, name: 'Hourly Giveaway' },
   { k: 'd', every: 864e5, n: 50, only: 'swiss-watch', name: 'Daily Giveaway' },
   { k: 'v', every: 864e5, n: 15, only: 'durovs-cap', name: 'VIP Giveaway', vip: 1 }
@@ -122,8 +136,8 @@ export class Engine {
     Object.assign(this, { store, emit, log, now, bots, admins }); this.dirty = new Set();
     const all = store.load(); this.u = all.u || {};
     this.g = Object.assign({ prices: {}, gid: 1, serial: {}, give: {}, done: [], live: [], hist: [], round: 1, stat: { in: 0, out: 0 } }, all.g);
-    this.g.week ??= this.week(); this.g.race ??= []; this.g.drops ??= {}; this.g.codes ??= { WELCOME: { max: 1000, used: 0 } }; this.RQ = {};
-    for (const u of Object.values(this.u)) { u.turn ??= 0; u.pp ??= 0; u.bonus ??= 0; u.tot ??= {}; u.vc ??= {}; u.dice ??= []; u.codes ??= []; }
+    this.g.week ??= this.week(); this.g.race ??= []; this.g.drops ??= {}; this.g.codes ??= {}; this.g.ev ??= null; if (!this.g.m1) { this.g.m1 = 1; delete this.g.codes.WELCOME; for (const G of Object.values(this.g.give)) if (G.name === 'New Year Giveaway') G.name = 'Release Giveaway'; } this.RQ = {};
+    for (const u of Object.values(this.u)) { u.turn ??= 0; u.pp ??= 0; u.bonus ??= 0; u.tot ??= {}; u.vc ??= {}; u.dice ??= []; u.codes ??= []; u.ev ??= null; }
     for (const u of Object.values(this.u)) if (u.hold?.length) { // offene Einsätze nach Neustart zurück
       for (const h of u.hold) { u.bal += h.amt; u.inv.push(...h.gifts); this.note(u, 'Bet returned', h.amt); } u.hold = []; this.touch(u);
     }
@@ -146,18 +160,23 @@ export class Engine {
   login({ id, name, photo = '', ref }) {
     id = String(id); let u = this.u[id];
     if (!u) {
-      u = this.u[id] = { id, name: name || 'Player', photo, bal: CFG.start, tk: 100, inv: [], hold: [], hist: [], pts: 0, free: 0, day: this.day(), dd: {}, cl: {}, top: 0, spent: 0, limit: 0, pause: 0, ref: null, refs: 0, refTk: 0, refDay: 0, ss: seed(), cs: seed().slice(0, 12), nc: 0, turn: 0, pp: 0, bonus: 0, tot: {}, vc: {}, dice: [], codes: [], anon: false, age: false, at: this.now() };
+      u = this.u[id] = { id, name: name || 'Player', photo, bal: CFG.start, tk: 0, ev: null, inv: [], hold: [], hist: [], pts: 0, free: 0, day: this.day(), dd: {}, cl: {}, top: 0, spent: 0, limit: 0, pause: 0, ref: null, refs: 0, refTk: 0, refDay: 0, ss: seed(), cs: seed().slice(0, 12), nc: 0, turn: 0, pp: 0, bonus: 0, tot: {}, vc: {}, dice: [], codes: [], anon: false, age: false, at: this.now() };
       const r = ref != null && String(ref) !== id && this.u[String(ref)];
       if (r) { this.roll(r); u.ref = r.id; r.refs++; this.prog(r, 'inv'); const t = Math.min(CFG.refTk, CFG.refDay - r.refDay); if (t > 0) { r.tk += t; r.refTk += t; r.refDay += t; } this.touch(r); this.emit(r.id, 'me', this.me(r)); }
     } else { if (name) u.name = name; if (photo) u.photo = photo; }
     this.roll(u); if (!u.dd.open) this.prog(u, 'open'); this.touch(u); this.flush(); return u;
   }
   roll(u) { const d = this.day(); if (u.day !== d) { Object.assign(u, { day: d, dd: {}, cl: {}, top: 0, spent: 0, refDay: 0 }); if (u.nextLimit != null) { u.limit = u.nextLimit; delete u.nextLimit; } this.touch(u); } }
+  evDay() { return this.g.ev ? this.day() - this.g.ev.d : -1; }
+  evOn() { const d = this.evDay(); return d >= 0 && d < EV.days; }
+  evU(u) { const id = this.g.ev?.d ?? 0; if (u.ev?.id !== id) { u.ev = { id, days: {}, st: 0, last: -1, sc: {}, bd: -1, bx: {}, keys: u.ev?.keys || 0 }; this.touch(u); } const e = u.ev, d = this.evDay(); if (e.bd !== d) { e.bd = d; e.bx = {}; } if (e.st && e.last < d - 1) e.st = 0; return e; }
+  evProg(u, k, v) { if (this.evOn() && v >= EV.min) this.prog(u, k); }
+  evPub() { return { d: this.evDay(), on: this.evOn(), end: this.g.ev ? (this.g.ev.d + EV.days) * 864e5 : 0, days: EV.days, need: EV.need, min: EV.min, tasks: EV.tasks, gifts: [...Array(EV.days)].map((_, i) => EV.gift(i)), streak: EV.streak, turn: EV.turn }; }
   me(u) {
     this.roll(u);
-    return { id: u.id, name: u.name, photo: u.photo, bal: u.bal, tk: u.tk, inv: u.inv, free: u.free, dd: u.dd, cl: u.cl, top: u.top, spent: u.spent, limit: u.limit, nextLimit: u.nextLimit, pause: u.pause, refs: u.refs, refTk: u.refTk, refDay: u.refDay, anon: u.anon, age: u.age, pts: u.pts, pp: u.pp, turn: u.turn, vip: vip(u.turn), vc: u.vc, bonus: Math.floor(u.bonus), tot: u.tot, dice: u.dice, seed: { hash: sha256(u.ss), cs: u.cs, nc: u.nc }, admin: this.admins.includes(u.id), mines: u.mines ? this.minesPub(u.mines) : null };
+    return { id: u.id, name: u.name, photo: u.photo, bal: u.bal, tk: u.tk, inv: u.inv, free: u.free, ev: this.evU(u), dd: u.dd, cl: u.cl, top: u.top, spent: u.spent, limit: u.limit, nextLimit: u.nextLimit, pause: u.pause, refs: u.refs, refTk: u.refTk, refDay: u.refDay, anon: u.anon, age: u.age, pts: u.pts, pp: u.pp, turn: u.turn, vip: vip(u.turn), vc: u.vc, bonus: Math.floor(u.bonus), tot: u.tot, dice: u.dice, seed: { hash: sha256(u.ss), cs: u.cs, nc: u.nc }, admin: this.admins.includes(u.id), mines: u.mines ? this.minesPub(u.mines) : null };
   }
-  boot(u) { return { me: this.me(u), prices: this.prices(), priceDate: PRICE_DATE, boxes: this.boxPub(), tasks: TASKS, vips: VIP, pay: PAY, race: this.racePub(), craftMin: this.craftMin(), dayEnd: (this.day() + 1) * 864e5, weekEnd: this.weekEnd(), rocket: this.rocketPub(), pvp: { solo: this.roomPub('solo'), team: this.roomPub('team') }, live: this.g.live, drops: this.g.drops, bigEnd: (Math.floor(this.now() / 6048e5) + 1) * 6048e5, plb: PLB, lbp: LBP, now: this.now() }; }
+  boot(u) { return { me: this.me(u), prices: this.prices(), priceDate: PRICE_DATE, boxes: this.boxPub(), tasks: TASKS, vips: VIP, pay: PAY, race: this.racePub(), craftMin: this.craftMin(), ev: this.evPub(), freeNeed: CFG.freeNeed, dayEnd: (this.day() + 1) * 864e5, weekEnd: this.weekEnd(), rocket: this.rocketPub(), pvp: { solo: this.roomPub('solo'), team: this.roomPub('team') }, live: this.g.live, drops: this.g.drops, bigEnd: (Math.floor(this.now() / 6048e5) + 1) * 6048e5, plb: PLB, lbp: LBP, now: this.now() }; }
   rng(u) { const n = u.nc++; let i = 0; this.touch(u); return () => toFloat(hmac(u.ss, `${u.cs}:${n}:${i++}`)); }
 
   // Einsatz abbuchen: Guthaben und/oder Gifts aus dem Rucksack
@@ -186,7 +205,7 @@ export class Engine {
   rocketNew() { const s = seed(); this.R = { id: this.g.round++, ph: 'wait', at: this.now(), seed: s, hash: sha256(s), bets: this.RQ }; this.RQ = {}; for (const b of Object.values(this.R.bets)) { const u = this.u[b.uid]; for (const h of u.hold) if (h.k === 'rq') h.k = 'rocket'; this.touch(u); } this.touch(); this.ch = 1; }
   rocketPub() { const R = this.R, e = R.ph === 'end'; return { id: R.id, ph: R.ph, at: R.at, hash: R.hash, seed: e ? R.seed : null, crash: e ? R.crash : null, hist: this.g.hist, now: this.now(), bets: [...Object.values(this.RQ).map(b => [b, 1]), ...Object.values(R.bets).map(b => [b, 0])].map(([{ uid, name, photo, v, out, gifts, auto }, q]) => ({ uid, name, photo, v, out, q, auto, g: gifts.map(x => ({ g: x.g, n: x.n })) })) }; }
   rocketM(t) { return Math.floor(Math.exp(CFG.rocket.k * t) * 100) / 100; }
-  rocketOut(b, m) { const u = this.u[b.uid]; b.out = m; u.hold = u.hold.filter(h => h.k !== 'rocket'); const w = Math.floor(b.v * m); this.out(u, w, `Rocket x${m.toFixed(2)}`); this.ch = 1; return w; }
+  rocketOut(b, m) { const u = this.u[b.uid]; b.out = m; u.hold = u.hold.filter(h => h.k !== 'rocket'); const w = Math.floor(b.v * m); if (m >= 2) this.evProg(u, 'evrk', b.v); this.out(u, w, `Rocket x${m.toFixed(2)}`); this.ch = 1; return w; }
   rocketTick() {
     const R = this.R, t = this.now() - R.at, c = CFG.rocket;
     if (R.ph === 'wait' && t >= c.wait) {
@@ -213,7 +232,7 @@ export class Engine {
       r.ph = 'spin'; r.at = now; r.r = toFloat(hmac(r.seed, 'pvp:' + r.id)); let x = r.r * sum(r.ents); r.ch = 1;
       if (m === 'solo') { r.win = r.ents.at(-1).uid; for (const e of r.ents) if ((x -= e.v) < 0) { r.win = e.uid; break; } }
       else r.win = x < sum(r.ents.filter(e => !e.side)) ? 0 : 1;
-      for (const e of r.ents) if (!e.bot) { this.played(this.u[e.uid], e.v); this.prog(this.u[e.uid], 'pvp'); this.u[e.uid].pp += Math.round(e.v * .07); }
+      for (const e of r.ents) if (!e.bot) { this.played(this.u[e.uid], e.v); this.prog(this.u[e.uid], 'pvp'); this.evProg(this.u[e.uid], 'evpvp', e.v); this.u[e.uid].pp += Math.round(e.v * .07); }
     } else if (r.ph === 'spin' && t >= CFG.pvp.spin) {
       const tot = sum(r.ents), W = r.ents.filter(e => m === 'solo' ? e.uid === r.win : e.side === r.win), ws = sum(W);
       for (const e of r.ents) if (!e.bot) { const u = this.u[e.uid]; u.hold = u.hold.filter(h => h.k !== m); }
@@ -252,11 +271,11 @@ export class Engine {
   /* ---------- Mines ---------- */
   minesM(mn, n) { let x = CFG.mines.edge; for (let i = 0; i < n; i++) x *= (25 - i) / (25 - mn - i); return n ? Math.floor(x * 100) / 100 : 1; }
   minesPub(g) { const n = g.open.length; return { v: g.v, mn: g.mn, open: g.open, m: this.minesM(g.mn, n), next: n < 25 - g.mn ? this.minesM(g.mn, n + 1) : null, ms: g.over ? g.ms : null, over: g.over || 0 }; }
-  minesEnd(u, w) { const g = u.mines; g.over = w ? 1 : 2; const r = this.minesPub(g); u.mines = null; if (w) { r.pay = Math.floor(g.v * r.m); this.out(u, r.pay, `Mines x${r.m.toFixed(2)}`); this.prog(u, 'mines'); } else this.note(u, 'Mines lost', 0); return { game: r }; }
+  minesEnd(u, w) { const g = u.mines; g.over = w ? 1 : 2; const r = this.minesPub(g); u.mines = null; if (w) { r.pay = Math.floor(g.v * r.m); this.out(u, r.pay, `Mines x${r.m.toFixed(2)}`); this.prog(u, 'mines'); this.evProg(u, 'evmi', g.v); } else this.note(u, 'Mines lost', 0); return { game: r }; }
 
   /* ---------- Boxen ---------- */
   table(id, b = 1) { const B = BOXES[id], s = (B.none ? .9 : CFG.boxRtp) / B.g.length, rows = B.g.map(g => ({ g, p: s * B.p * b / this.price(g) })), sum = rows.reduce((a, r) => a + r.p, 0); if (sum > 1) rows.forEach(r => r.p /= sum); return { rows, rest: Math.max(0, 1 - sum), gram: B.none ? 0 : Math.round(B.p * b * CFG.boxRest) }; }
-  boxPub() { return Object.entries(BOXES).map(([id, b]) => ({ id, n: b.n, p: b.p, free: b.free || 0, code: b.code || 0, none: b.none || 0, c: b.c, tag: b.tag, art: b.g.slice(0, 5), boost: b.boost, t: Object.fromEntries(b.boost.map(x => [x, this.table(id, x)])) })); }
+  boxPub() { return Object.entries(BOXES).map(([id, b]) => ({ id, n: b.n, p: b.p, free: b.free || 0, code: b.code || 0, key: b.key || 0, none: b.none || 0, c: b.c, tag: b.tag, art: b.g.slice(0, 5), boost: b.boost, t: Object.fromEntries(b.boost.map(x => [x, this.table(id, x)])) })); }
 
   /* ---------- Giveaways und Rangliste ---------- */
   gives() {
@@ -319,21 +338,22 @@ const A = {
   },
   mopen(u, d) { const g = u.mines || no('Start a game first'), i = int(d.i, 0, 24, 'Invalid field'); if (g.open.includes(i)) no('Already open'); g.open.push(i); this.touch(u); if (g.ms.includes(i)) return this.minesEnd(u, 0); if (g.open.length === 25 - g.mn) return this.minesEnd(u, 1); return { game: this.minesPub(g) }; },
   mout(u) { if (!u.mines?.open.length) no('Open a field first'); return this.minesEnd(u, 1); },
-  plinko(u, d) { const T = own(PLINKO, d.risk) || no('Unknown risk'), s = this.stake(u, d.amt, d.gids), R = this.rng(u), path = [...Array(12)].map(() => R() < .5 ? 0 : 1), k = path.reduce((a, b) => a + b, 0), m = T[k], w = Math.floor(s.v * m); this.played(u, s.v); this.prog(u, 'plinko'); this.note(u, 'Plinko bet', -s.amt); this.out(u, w, `Plinko x${m}`); return { path, k, m, win: w }; },
+  plinko(u, d) { const T = own(PLINKO, d.risk) || no('Unknown risk'), s = this.stake(u, d.amt, d.gids), R = this.rng(u), path = [...Array(12)].map(() => R() < .5 ? 0 : 1), k = path.reduce((a, b) => a + b, 0), m = T[k], w = Math.floor(s.v * m); this.played(u, s.v); this.prog(u, 'plinko'); this.evProg(u, 'evpl', s.v); this.note(u, 'Plinko bet', -s.amt); this.out(u, w, `Plinko x${m}`); return { path, k, m, win: w }; },
   upgrade(u, d) {
     if (!own(GIFTS, d.t)) no('Choose a target'); const C = CFG.upgrade, p = this.price(d.t), v = (d.amt || 0) + u.inv.filter(x => (d.gids || []).includes(x.i)).reduce((a, x) => a + this.price(x.g), 0), ch = Math.min(C.max, C.edge * v / p);
-    if (v >= p) no('The target must be worth more than your bet'); if (ch < C.min) no('The chance is too small, bet more'); const s = this.stake(u, d.amt, d.gids), r = this.rng(u)(), win = r < ch; this.played(u, s.v); this.prog(u, 'upgrade'); this.note(u, 'Upgrade bet', -s.amt);
+    if (v >= p) no('The target must be worth more than your bet'); if (ch < C.min) no('The chance is too small, bet more'); const s = this.stake(u, d.amt, d.gids), r = this.rng(u)(), win = r < ch; this.played(u, s.v); this.prog(u, 'upgrade'); this.evProg(u, 'evup', s.v); this.note(u, 'Upgrade bet', -s.amt);
     let gift = null; if (win) { gift = this.win(u, d.t, 'Upgrade'); this.showLive(u, d.t, gift.n); } else this.note(u, 'Upgrade lost', 0); return { r, ch, win, gift };
   },
   box(u, d) {
     const B = own(BOXES, d.id) || no('Box not found'), b = d.b || 1; if (!B.boost.includes(b)) no('This boost is not available');
     if (u.pause > this.now()) no('Your break is still active');
-    if (B.free) { if (u.free + 864e5 > this.now()) no('The next free box comes later'); u.free = this.now(); }
+    if (B.free) { if (u.free + 864e5 > this.now()) no('The next box comes later'); if (u.spent < CFG.freeNeed) no(`Play ${f3(CFG.freeNeed)} GRAM today to unlock this box`); u.free = this.now(); }
+    else if (B.key) { const e = this.evU(u); if (e.keys < 1) no('You need a key. Earn keys in the Release event'); e.keys--; this.touch(u); }
     else if (B.code) { const k = String(d.code || '').trim().toUpperCase().slice(0, 30), c = own(this.g.codes, k) || no(k ? 'This code is not valid' : 'Enter a promo code'); if (u.codes.includes(k)) no('You already used this code'); if (c.used >= c.max) no('This code is used up'); c.used++; u.codes.push(k); this.touch(); }
-    else { const s = this.stake(u, B.p * b); this.played(u, s.v); this.note(u, B.n + ' Box' + (b > 1 ? ` x${b}` : ''), -s.amt); if (d.id === 'farm') this.prog(u, 'box' + b); }
+    else { const s = this.stake(u, B.p * b); this.played(u, s.v); this.note(u, B.n + ' Box' + (b > 1 ? ` x${b}` : ''), -s.amt); if (d.id === 'farm') this.prog(u, 'box' + b); this.evProg(u, 'evbox', s.v); }
     const T = this.table(d.id, b); let r = this.rng(u)(), gift = null; for (const x of T.rows) if ((r -= x.p) < 0) { gift = this.win(u, x.g, B.n + ' Box'); break; }
     if (gift) { this.showLive(u, gift.g, gift.n); const D = this.g.drops[d.id] ??= []; D.unshift({ g: gift.g, n: gift.n, at: this.now() }); D.length = Math.min(D.length, 3); }
-    else if (T.gram) { this.out(u, T.gram, B.n + ' Box balance'); if (!B.free && !B.code) this.showLive(u, 'gram'); } else this.note(u, B.n + ' Box: no luck', 0);
+    else if (T.gram) { this.out(u, T.gram, B.n + ' Box balance'); if (!B.free && !B.code && !B.key) this.showLive(u, 'gram'); } else this.note(u, B.n + ' Box: no luck', 0);
     return { gift, gram: gift ? 0 : T.gram, drops: this.g.drops };
   },
   sell(u, d) { const s = d.all ? u.inv.slice() : u.inv.filter(x => Array.isArray(d.gids) && d.gids.includes(x.i)); if (!s.length) no('No gift selected'); const v = s.reduce((a, x) => a + this.price(x.g), 0); u.inv = u.inv.filter(x => !s.includes(x)); this.add(u, v, s.length > 1 ? s.length + ' gifts sold' : GIFTS[s[0].g].n + ' sold'); return { got: v }; },
@@ -342,7 +362,15 @@ const A = {
   gives(u) { return { list: Object.values(this.g.give).map(G => ({ id: G.id, name: G.name, big: G.big, vip: G.vip ?? -1, people: Object.keys(G.ent).length, end: G.end, pz: G.pz, hash: G.hash, pool: Object.values(G.ent).reduce((a, b) => a + b, 0), mine: G.ent[u.id] || 0, val: G.pz.reduce((a, p) => a + this.price(p.g), 0) })), done: this.g.done, dn: this.g.dn || 0 }; },
   join(u, d) { const G = own(this.g.give, d.id) || no('This giveaway is over'), n = int(d.n, 1, 1e6, 'Invalid number of tickets'); if (vip(u.turn) < (G.vip ?? -1)) no(`Only for VIP ${VIP[G.vip].n}+`); if (u.tk < n) no('Not enough tickets'); u.tk -= n; G.ent[u.id] = (G.ent[u.id] || 0) + n; this.touch(u); this.touch(); return A.gives.call(this, u); },
   board(u) { const r = this.rank(), i = r.indexOf(u); return { top: r.slice(0, 50).map((x, k) => ({ name: this.nm(x), photo: this.ph(x), anon: x.anon, pts: x.pts, pz: LBP[k] || null, me: x === u })), rank: i + 1, pts: u.pts, end: this.weekEnd(), n: CFG.winners }; },
-  topup(u, d) { const a = int(d.amt, 100, CFG.topDay, 'Minimum is 0.1'); if (u.top + a > CFG.topDay) no(`Only ${f3(CFG.topDay - u.top)} left today`); u.top += a; this.add(u, a, 'Play balance added'); },
+  topup(u, d) { if (!this.admins.includes(u.id)) no('Deposits are not open yet'); const a = int(d.amt, 100, CFG.topDay, 'Minimum is 0.1'); if (u.top + a > CFG.topDay) no(`Only ${f3(CFG.topDay - u.top)} left today`); u.top += a; this.add(u, a, 'Test balance added'); },
+  evgift(u) { // Tagesgeschenk
+    if (!this.evOn()) no('The event is not running'); const e = this.evU(u), d = this.evDay(); if (e.days[d]) no('Already opened today');
+    if (EV.tasks.filter(t => (u.dd[t.id] || 0) >= t.n).length < EV.need) no(`Finish ${EV.need} tasks first`);
+    const G = EV.gift(d), r = { tk: G.tk, k: G.k, d }; e.days[d] = 1; e.st = e.last === d - 1 ? e.st + 1 : 1; e.last = d; const S = EV.streak.find(x => x.n === e.st && !e.sc[x.n]); if (S) { e.sc[S.n] = 1; r.s = S; r.tk += S.tk; r.k += S.k; }
+    u.tk += r.tk; e.keys += r.k; this.note(u, `Release day ${d + 1}`, 0); this.touch(u); return r;
+  },
+  evbox(u, d) { if (!this.evOn()) no('The event is not running'); const i = int(d.i, 0, EV.turn.length - 1), T = EV.turn[i], e = this.evU(u); if (u.spent < T.v) no('Not enough turnover today'); if (e.bx[i]) no('Already opened today'); e.bx[i] = 1; u.tk += T.tk; e.keys += T.k; this.touch(u); return { tk: T.tk, k: T.k }; },
+  event() { return { ev: this.evPub() }; },
   hist(u) { return { hist: u.hist }; },
   anon(u, d) { u.anon = !!d.on; this.touch(u); },
   limit(u, d) { const n = int(d.n, 0, 1e9); if (n && (!u.limit || n < u.limit)) { u.limit = n; delete u.nextLimit; } else u.nextLimit = n; this.touch(u); },
@@ -354,6 +382,8 @@ const A = {
     else if (d.do === 'ban' && t) { if (t === u) no('You cannot ban yourself'); t.ban = !t.ban; this.touch(t); }
     else if (d.do === 'code') { const k = String(d.code || '').trim().toUpperCase(); if (!/^[A-Z0-9]{3,20}$/.test(k)) no('Use 3 to 20 letters or numbers'); if (own(this.g.codes, k)) no('This code already exists'); this.g.codes[k] = { max: int(d.max, 1, 1e6), used: 0 }; this.touch(); }
     else if (d.do === 'gift' && t) { t.tk += int(d.tk || 0, 0, 1e6); this.touch(t); this.emit(t.id, 'me', this.me(t)); }
-    const us = Object.values(this.u); return { users: us.length, today: us.filter(x => x.day === this.day() && x.spent).length, stat: this.g.stat, codes: this.g.codes, list: us.sort((a, b) => b.at - a.at).slice(0, 40).map(x => ({ id: x.id, name: x.name, bal: x.bal, tk: x.tk, ban: !!x.ban })) };
+    else if (d.do === 'bal' && t) { this.add(t, int(d.amt, 100, 1e7, 'Enter 0.1 to 10,000 GRAM'), 'Test balance from admin'); this.emit(t.id, 'me', this.me(t)); }
+    else if (d.do === 'ev') { this.g.ev = d.on ? { d: this.day() } : null; this.touch(); this.emit(null, 'event', this.evPub()); }
+    const us = Object.values(this.u); return { ev: this.evPub(), users: us.length, today: us.filter(x => x.day === this.day() && x.spent).length, stat: this.g.stat, codes: this.g.codes, list: us.sort((a, b) => b.at - a.at).slice(0, 40).map(x => ({ id: x.id, name: x.name, bal: x.bal, tk: x.tk, ban: !!x.ban })) };
   }
 };

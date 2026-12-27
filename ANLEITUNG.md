@@ -43,9 +43,23 @@ Einzelne Preise änderst du im Admin-Bereich. Die Box-Chancen passen sich automa
 - Lass in Railway nur **eine** Instanz laufen (Replicas: 1), sonst laufen die Spiele auseinander.
 - Die App läuft mit Spielguthaben. Echte Ein- und Auszahlungen sind nicht eingebaut.
 
-## Promo-Codes für die Free Box
+## Promo-Codes für die Promo Box
 
-- Die Free Box öffnet sich mit einem Code. Jeder Spieler kann jeden Code einmal nutzen.
+- Die Promo Box öffnet sich mit einem Code. Jeder Spieler kann jeden Code einmal nutzen.
 - Neue Codes legst du im Admin-Bereich unter „Promo codes" an: Code eintippen, Anzahl eintragen, „Create".
-- Zum Start gibt es den Code `WELCOME` (1000 Mal nutzbar).
 - Der Knopf „Check our community for new codes" öffnet deinen Kanal, sobald du bei Railway die Variable `COMMUNITY_URL` anlegst (Beispiel: `https://t.me/deinkanal`).
+
+## Nichts ist gratis
+
+- Neue Spieler starten mit 0 GRAM und 0 Tickets. Selbst aufladen kann nur der Admin.
+- Testern gibst du Guthaben im Admin-Bereich unter „Newest players".
+- Die Daily Box öffnet erst, wenn jemand am selben Tag für 5 GRAM gespielt hat (`freeNeed` in `public/engine.js`).
+
+## Release-Event
+
+- Start und Stopp im Admin-Bereich unter „Release event". Es läuft 12 Tage, ein neuer Tag beginnt um 0 Uhr UTC (1 Uhr deutscher Winterzeit).
+- Aufgaben und Belohnungen stehen in `public/engine.js` unter `EV`.
+
+## Wallet
+
+- „Connect wallet" verbindet TON-Wallets über TON Connect. Es wird nur die Adresse angezeigt, Zahlungen sind nicht eingebaut.

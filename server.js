@@ -56,7 +56,9 @@ const refOf = s => /^ref_(\d{1,20})$/.exec(s || '')?.[1];
 
 /* ---------- Webserver ---------- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://nft.fragment.com https://fragment.com https://t.me https://*.telegram.org https://*.t.me; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org" };
+// Verbindungsserver der TON-Wallets (offizielle Liste), nur dorthin darf die App Daten schicken
+const BR = 'config.ton.org s.ton-connect.io raw.githubusercontent.com api-node.bybit.com api.defiway.com bridge.mirai.app bridge.stower.money bridge.tonapi.io bridge.uxuy.me bridge.wallet.coffee.agency bridge.dewallet.pro blitzwallet.cfd connect.token.im connect.ton.org connect.tonhubapi.com dapp.gateio.services go-bridge.tomo.inc sse-bridge.hot-labs.org tc.architecton.su tc.nicegram.app ton-bridge.safepal.com ton-connect-bridge.bgwapi.io ton-connect-bridge.echooo.link ton-connect.mytokenpocket.vip tonbridge.telegram.org tonconnectbridge.mytonwallet.org wallet.binance.com walletbot.me web3-bridge.kolo.in web3.okx.com www.okx.com'.split(' ').map(h => 'https://' + h).join(' ');
+const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': `default-src 'self'; font-src 'self' data:; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ${BR}; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org` };
 const imgs = d => { const o = {}; try { for (const f of fs.readdirSync(path.join(PUB, 'img', d))) { const m = /^([a-z0-9-]+)\.(webp|png|jpg)$/.exec(f); if (m) o[m[1]] = `img/${d}/${f}`; } } catch {} return o; };
 const IMG = { gifts: imgs('gifts'), boxes: imgs('boxes') };
 const send = (res, c, o) => { res.writeHead(c, { ...HEAD, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
@@ -69,6 +71,7 @@ const srv = http.createServer(async (req, res) => {
   try {
     const p = new URL(req.url, 'http://x').pathname;
     if (p === '/health') return send(res, 200, { ok: 1 });
+    if (p === '/tonconnect-manifest.json') { const u = URL_ || `http://localhost:${PORT}`; res.writeHead(200, { ...HEAD, 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); return res.end(JSON.stringify({ url: u, name: 'Catdrop', iconUrl: u + '/img/icon.png' })); }
     if (p.startsWith('/api/')) {
       if (req.method !== 'POST') return send(res, 405, { err: 'POST only' });
       const d = await body(req);
@@ -76,7 +79,7 @@ const srv = http.createServer(async (req, res) => {
         const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim(); if (!allow('ip' + ip, 1, 20)) return send(res, 429, { err: 'Please wait a moment' });
         let u; const t = TOKEN && d.init ? checkInit(d.init, TOKEN) : null;
         if (t) { const id = String(t.id); u = eng.login({ id, name: [t.first_name, t.last_name].filter(Boolean).join(' ').slice(0, 40), photo: /^https:\/\/([\w-]+\.)*(t\.me|telegram\.org)\//.test(t.photo_url || '') ? t.photo_url : '', ref: refOf(t.start) || refs.get(id) }); refs.delete(id); }
-        else if (GUEST) { const id = verify(d.old); u = id && eng.u[id] ? eng.u[id] : eng.login({ id: 'gast' + crypto.randomInt(1e9), name: 'Guest ' + crypto.randomInt(1000) }); }
+        else if (GUEST) { const id = verify(d.old); u = id && eng.u[id] ? eng.u[id] : eng.login({ id: 'gast' + crypto.randomInt(1e9), name: 'Guest ' + crypto.randomInt(1000) }); if (!PROD && !eng.admins.includes(u.id)) eng.admins.push(u.id); }
         else return send(res, 401, { err: 'Please open the app through the Telegram bot.' });
         return send(res, 200, { token: sign(u.id), boot: eng.boot(u), img: IMG, community: /^https:\/\/t\.me\//.test(env.COMMUNITY_URL || '') ? env.COMMUNITY_URL : '', link: botName ? `https://t.me/${botName}?start=ref_${u.id}` : '' });
       }
