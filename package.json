@@ -1,0 +1,8 @@
+{
+  "name": "gift-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0 <25" },
+  "scripts": { "start": "node server.js", "test": "node --test test.js" }
+}
