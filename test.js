@@ -35,3 +35,11 @@ test('Release-Event: Aufgaben, Tagesgeschenk, Streak, Schlüssel und Umsatzboxen
   assert.equal(keys, 6); assert.equal(u.ev.keys, 6); assert.throws(() => e.act('2', 'evgift'), /not running/); e.act('2', 'box', { id: 'release' }); assert.equal(u.ev.keys, 5); assert.throws(() => e.act('1', 'box', { id: 'release' }), /key/);
   e.act('1', 'adm', { do: 'ev', on: 1 }); e.act('2', 'dice', { amt: 300000, c: 5000 }); e.act('2', 'evbox', { i: 0 }); assert.throws(() => e.act('2', 'evbox', { i: 0 }), /Already/); e.act('2', 'evbox', { i: 1 }); assert.throws(() => e.act('2', 'evbox', { i: 2 }), /turnover/); three(); e.act('2', 'evgift'); T += 2 * 864e5; assert.equal(e.me(u).ev.st, 0); assert.equal(u.ev.keys, 5);
 });
+test('NFT-Auszahlung: nur aus dem Lager, nichts doppelt, Admin entscheidet', () => {
+  const { e, saved } = mk(), a = usr(e, 1), u = usr(e, 2), x = e.mint('swiss-watch'), y = e.mint('swiss-watch'); u.inv.push(x, y);
+  assert.throws(() => e.act('2', 'wreq', { i: x.i }), /username/); u.un = 'tester'; assert.throws(() => e.act('2', 'wreq', { i: x.i }), /stock/); assert.throws(() => e.act('2', 'adm', { do: 'stock', g: 'swiss-watch', n: 5 })); e.act('1', 'adm', { do: 'stock', g: 'swiss-watch', n: 1 });
+  e.act('2', 'wreq', { i: x.i }); assert.equal(u.inv.length, 1); assert.throws(() => e.act('2', 'wreq', { i: x.i }), /not found/); assert.throws(() => e.act('2', 'wreq', { i: y.i }), /stock/); assert.throws(() => e.act('1', 'adm', { do: 'stock', g: 'swiss-watch', n: 0 }), /reserved/);
+  const id = u && e.g.wd[0].id; assert.throws(() => e.act('1', 'wback', { id })); e.act('2', 'wback', { id }); assert.equal(u.inv.length, 2); assert.throws(() => e.act('2', 'wback', { id }));
+  e.act('2', 'wreq', { i: x.i }); const w = e.g.wd[0].id; e.act('1', 'adm', { do: 'wd', w, ok: true }); assert.equal(e.g.stock['swiss-watch'], undefined); assert.equal(u.inv.length, 1); assert.throws(() => e.act('1', 'adm', { do: 'wd', w, ok: false })); assert.equal(e.me(u).wd[0].st, 'sent');
+  e.act('1', 'adm', { do: 'stock', g: 'swiss-watch', n: 1 }); e.act('2', 'wreq', { i: y.i }); e.act('1', 'adm', { do: 'wd', w: e.g.wd[0].id, ok: false }); assert.equal(u.inv.length, 1); assert.equal(e.freeStock('swiss-watch'), 1); assert.ok(saved.g.wd.length === 2);
+});

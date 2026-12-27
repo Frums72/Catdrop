@@ -136,7 +136,7 @@ export class Engine {
     Object.assign(this, { store, emit, log, now, bots, admins }); this.dirty = new Set();
     const all = store.load(); this.u = all.u || {};
     this.g = Object.assign({ prices: {}, gid: 1, serial: {}, give: {}, done: [], live: [], hist: [], round: 1, stat: { in: 0, out: 0 } }, all.g);
-    this.g.week ??= this.week(); this.g.race ??= []; this.g.drops ??= {}; this.g.codes ??= {}; this.g.ev ??= null; if (!this.g.m1) { this.g.m1 = 1; delete this.g.codes.WELCOME; for (const G of Object.values(this.g.give)) if (G.name === 'New Year Giveaway') G.name = 'Release Giveaway'; } this.RQ = {};
+    this.g.week ??= this.week(); this.g.race ??= []; this.g.drops ??= {}; this.g.codes ??= {}; this.g.stock ??= {}; this.g.wd ??= []; this.g.ev ??= null; if (!this.g.m1) { this.g.m1 = 1; delete this.g.codes.WELCOME; for (const G of Object.values(this.g.give)) if (G.name === 'New Year Giveaway') G.name = 'Release Giveaway'; } this.RQ = {};
     for (const u of Object.values(this.u)) { u.turn ??= 0; u.pp ??= 0; u.bonus ??= 0; u.tot ??= {}; u.vc ??= {}; u.dice ??= []; u.codes ??= []; u.ev ??= null; }
     for (const u of Object.values(this.u)) if (u.hold?.length) { // offene Einsätze nach Neustart zurück
       for (const h of u.hold) { u.bal += h.amt; u.inv.push(...h.gifts); this.note(u, 'Bet returned', h.amt); } u.hold = []; this.touch(u);
@@ -157,14 +157,14 @@ export class Engine {
   ph(u) { return u.anon ? '' : u.photo; }
 
   /* ---------- Nutzer ---------- */
-  login({ id, name, photo = '', ref }) {
+  login({ id, name, photo = '', ref, un = '' }) {
     id = String(id); let u = this.u[id];
     if (!u) {
       u = this.u[id] = { id, name: name || 'Player', photo, bal: CFG.start, tk: 0, ev: null, inv: [], hold: [], hist: [], pts: 0, free: 0, day: this.day(), dd: {}, cl: {}, top: 0, spent: 0, limit: 0, pause: 0, ref: null, refs: 0, refTk: 0, refDay: 0, ss: seed(), cs: seed().slice(0, 12), nc: 0, turn: 0, pp: 0, bonus: 0, tot: {}, vc: {}, dice: [], codes: [], anon: false, age: false, at: this.now() };
       const r = ref != null && String(ref) !== id && this.u[String(ref)];
       if (r) { this.roll(r); u.ref = r.id; r.refs++; this.prog(r, 'inv'); const t = Math.min(CFG.refTk, CFG.refDay - r.refDay); if (t > 0) { r.tk += t; r.refTk += t; r.refDay += t; } this.touch(r); this.emit(r.id, 'me', this.me(r)); }
     } else { if (name) u.name = name; if (photo) u.photo = photo; }
-    this.roll(u); if (!u.dd.open) this.prog(u, 'open'); this.touch(u); this.flush(); return u;
+    u.un = un; this.roll(u); if (!u.dd.open) this.prog(u, 'open'); this.touch(u); this.flush(); return u;
   }
   roll(u) { const d = this.day(); if (u.day !== d) { Object.assign(u, { day: d, dd: {}, cl: {}, top: 0, spent: 0, refDay: 0 }); if (u.nextLimit != null) { u.limit = u.nextLimit; delete u.nextLimit; } this.touch(u); } }
   evDay() { return this.g.ev ? this.day() - this.g.ev.d : -1; }
@@ -172,9 +172,11 @@ export class Engine {
   evU(u) { const id = this.g.ev?.d ?? 0; if (u.ev?.id !== id) { u.ev = { id, days: {}, st: 0, last: -1, sc: {}, bd: -1, bx: {}, keys: u.ev?.keys || 0 }; this.touch(u); } const e = u.ev, d = this.evDay(); if (e.bd !== d) { e.bd = d; e.bx = {}; } if (e.st && e.last < d - 1) e.st = 0; return e; }
   evProg(u, k, v) { if (this.evOn() && v >= EV.min) this.prog(u, k); }
   evPub() { return { d: this.evDay(), on: this.evOn(), end: this.g.ev ? (this.g.ev.d + EV.days) * 864e5 : 0, days: EV.days, need: EV.need, min: EV.min, tasks: EV.tasks, gifts: [...Array(EV.days)].map((_, i) => EV.gift(i)), streak: EV.streak, turn: EV.turn }; }
+  // NFT-Lager (Testmodus): frei ist, was nicht schon für eine offene Anfrage reserviert ist
+  freeStock(g) { return (this.g.stock[g] || 0) - this.g.wd.filter(w => w.g === g && w.st === 'open').length; }
   me(u) {
     this.roll(u);
-    return { id: u.id, name: u.name, photo: u.photo, bal: u.bal, tk: u.tk, inv: u.inv, free: u.free, ev: this.evU(u), dd: u.dd, cl: u.cl, top: u.top, spent: u.spent, limit: u.limit, nextLimit: u.nextLimit, pause: u.pause, refs: u.refs, refTk: u.refTk, refDay: u.refDay, anon: u.anon, age: u.age, pts: u.pts, pp: u.pp, turn: u.turn, vip: vip(u.turn), vc: u.vc, bonus: Math.floor(u.bonus), tot: u.tot, dice: u.dice, seed: { hash: sha256(u.ss), cs: u.cs, nc: u.nc }, admin: this.admins.includes(u.id), mines: u.mines ? this.minesPub(u.mines) : null };
+    return { id: u.id, name: u.name, photo: u.photo, bal: u.bal, tk: u.tk, inv: u.inv, free: u.free, ev: this.evU(u), dd: u.dd, cl: u.cl, top: u.top, spent: u.spent, limit: u.limit, nextLimit: u.nextLimit, pause: u.pause, refs: u.refs, refTk: u.refTk, refDay: u.refDay, anon: u.anon, age: u.age, pts: u.pts, pp: u.pp, turn: u.turn, vip: vip(u.turn), wd: this.g.wd.filter(w => w.uid === u.id).slice(0, 10).map(({ id, g, n, st, at }) => ({ id, g, n, st, at })), vc: u.vc, bonus: Math.floor(u.bonus), tot: u.tot, dice: u.dice, seed: { hash: sha256(u.ss), cs: u.cs, nc: u.nc }, admin: this.admins.includes(u.id), mines: u.mines ? this.minesPub(u.mines) : null };
   }
   boot(u) { return { me: this.me(u), prices: this.prices(), priceDate: PRICE_DATE, boxes: this.boxPub(), tasks: TASKS, vips: VIP, pay: PAY, race: this.racePub(), craftMin: this.craftMin(), ev: this.evPub(), freeNeed: CFG.freeNeed, dayEnd: (this.day() + 1) * 864e5, weekEnd: this.weekEnd(), rocket: this.rocketPub(), pvp: { solo: this.roomPub('solo'), team: this.roomPub('team') }, live: this.g.live, drops: this.g.drops, bigEnd: (Math.floor(this.now() / 6048e5) + 1) * 6048e5, plb: PLB, lbp: LBP, now: this.now() }; }
   rng(u) { const n = u.nc++; let i = 0; this.touch(u); return () => toFloat(hmac(u.ss, `${u.cs}:${n}:${i++}`)); }
@@ -357,6 +359,13 @@ const A = {
     return { gift, gram: gift ? 0 : T.gram, drops: this.g.drops };
   },
   sell(u, d) { const s = d.all ? u.inv.slice() : u.inv.filter(x => Array.isArray(d.gids) && d.gids.includes(x.i)); if (!s.length) no('No gift selected'); const v = s.reduce((a, x) => a + this.price(x.g), 0); u.inv = u.inv.filter(x => !s.includes(x)); this.add(u, v, s.length > 1 ? s.length + ' gifts sold' : GIFTS[s[0].g].n + ' sold'); return { got: v }; },
+  wreq(u, d) { // Auszahlung eines NFT anfragen
+    const x = u.inv.find(y => y.i === d.i) || no('Gift not found'); if (!u.un) no('Set a username in your Telegram settings first');
+    if (this.g.wd.filter(w => w.uid === u.id && w.st === 'open').length > 4) no('You already have 5 open requests'); if (this.freeStock(x.g) < 1) no('This gift is not in stock right now');
+    u.inv = u.inv.filter(y => y !== x); this.g.wd.unshift({ id: this.g.gid++, uid: u.id, i: x.i, g: x.g, n: x.n, at: this.now(), st: 'open' });
+    const old = this.g.wd.filter(w => w.st !== 'open').slice(300); if (old.length) this.g.wd = this.g.wd.filter(w => !old.includes(w)); this.note(u, GIFTS[x.g].n + ' withdraw requested', 0); this.touch(); return {};
+  },
+  wback(u, d) { const w = this.g.wd.find(y => y.id === d.id && y.uid === u.id && y.st === 'open') || no('Request not found'); this.g.wd = this.g.wd.filter(y => y !== w); u.inv.unshift({ i: w.i, g: w.g, n: w.n }); this.note(u, GIFTS[w.g].n + ' withdraw cancelled', 0); this.touch(); },
   buy(u, d) { if (!own(GIFTS, d.g)) no('Gift not found'); const p = this.price(d.g); if (p > u.bal) no('Not enough balance'); this.add(u, -p, GIFTS[d.g].n + ' bought'); u.inv.unshift(this.mint(d.g)); },
   task(u, d) { const t = TASKS.find(x => x.id === d.id) || no('Task not found'), ext = t.sec === 'ext', C = ext ? u.tot : u.cl, P = ext ? u.tot : u.dd, key = ext ? 'c_' + t.id : t.id; if (C[key]) no('Already claimed'); if ((P[t.id] || 0) < t.n) no('Not finished yet'); C[key] = 1; u.tk += t.tk; if (!ext) { const k = t.sec === 'lim' ? 'tlim' : 'tday'; u.tot[k] = (u.tot[k] || 0) + 1; } this.touch(u); return { tk: t.tk }; },
   gives(u) { return { list: Object.values(this.g.give).map(G => ({ id: G.id, name: G.name, big: G.big, vip: G.vip ?? -1, people: Object.keys(G.ent).length, end: G.end, pz: G.pz, hash: G.hash, pool: Object.values(G.ent).reduce((a, b) => a + b, 0), mine: G.ent[u.id] || 0, val: G.pz.reduce((a, p) => a + this.price(p.g), 0) })), done: this.g.done, dn: this.g.dn || 0 }; },
@@ -383,7 +392,9 @@ const A = {
     else if (d.do === 'code') { const k = String(d.code || '').trim().toUpperCase(); if (!/^[A-Z0-9]{3,20}$/.test(k)) no('Use 3 to 20 letters or numbers'); if (own(this.g.codes, k)) no('This code already exists'); this.g.codes[k] = { max: int(d.max, 1, 1e6), used: 0 }; this.touch(); }
     else if (d.do === 'gift' && t) { t.tk += int(d.tk || 0, 0, 1e6); this.touch(t); this.emit(t.id, 'me', this.me(t)); }
     else if (d.do === 'bal' && t) { this.add(t, int(d.amt, 100, 1e7, 'Enter 0.1 to 10,000 GRAM'), 'Test balance from admin'); this.emit(t.id, 'me', this.me(t)); }
+    else if (d.do === 'stock') { if (!own(GIFTS, d.g)) no('Gift not found'); const n = int(d.n, 0, 1e5, 'Enter a number from 0'); if (n < this.g.wd.filter(w => w.g === d.g && w.st === 'open').length) no('Some are reserved for open requests'); if (n) this.g.stock[d.g] = n; else delete this.g.stock[d.g]; this.touch(); }
+    else if (d.do === 'wd') { const w = this.g.wd.find(y => y.id === d.w && y.st === 'open') || no('Request not found'), p = this.u[w.uid]; if (d.ok) { w.st = 'sent'; this.g.stock[w.g]--; if (!this.g.stock[w.g]) delete this.g.stock[w.g]; this.note(p, GIFTS[w.g].n + ' sent', 0); } else { w.st = 'back'; p.inv.unshift({ i: w.i, g: w.g, n: w.n }); this.note(p, GIFTS[w.g].n + ' returned to backpack', 0); } this.touch(); this.emit(p.id, 'me', this.me(p)); this.emit(p.id, 'toast', d.ok ? GIFTS[w.g].n + ' was sent to you' : GIFTS[w.g].n + ' is back in your backpack'); }
     else if (d.do === 'ev') { this.g.ev = d.on ? { d: this.day() } : null; this.touch(); this.emit(null, 'event', this.evPub()); }
-    const us = Object.values(this.u); return { ev: this.evPub(), users: us.length, today: us.filter(x => x.day === this.day() && x.spent).length, stat: this.g.stat, codes: this.g.codes, list: us.sort((a, b) => b.at - a.at).slice(0, 40).map(x => ({ id: x.id, name: x.name, bal: x.bal, tk: x.tk, ban: !!x.ban })) };
+    const us = Object.values(this.u); return { stock: this.g.stock, wd: this.g.wd.slice(0, 40).map(w => ({ ...w, name: this.u[w.uid]?.name || '?', un: this.u[w.uid]?.un || '' })), ev: this.evPub(), users: us.length, today: us.filter(x => x.day === this.day() && x.spent).length, stat: this.g.stat, codes: this.g.codes, list: us.sort((a, b) => b.at - a.at).slice(0, 40).map(x => ({ id: x.id, name: x.name, bal: x.bal, tk: x.tk, ban: !!x.ban })) };
   }
 };

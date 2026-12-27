@@ -63,3 +63,8 @@ Einzelne Preise änderst du im Admin-Bereich. Die Box-Chancen passen sich automa
 ## Wallet
 
 - „Connect wallet" verbindet TON-Wallets über TON Connect. Es wird nur die Adresse angezeigt, Zahlungen sind nicht eingebaut.
+
+## NFT-Auszahlung (Testmodus)
+
+- Trag im Admin-Bereich unter „NFT stock“ ein, welche Gifts du wirklich hast. Spieler können nur auszahlen, was im Lager liegt.
+- Anfragen stehen unter „NFT requests“. Verschicke das Gift selbst in Telegram und tippe dann auf „Sent“. „Return“ legt es zurück in den Rucksack.

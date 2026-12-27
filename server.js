@@ -78,8 +78,8 @@ const srv = http.createServer(async (req, res) => {
       if (p === '/api/login') {
         const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim(); if (!allow('ip' + ip, 1, 20)) return send(res, 429, { err: 'Please wait a moment' });
         let u; const t = TOKEN && d.init ? checkInit(d.init, TOKEN) : null;
-        if (t) { const id = String(t.id); u = eng.login({ id, name: [t.first_name, t.last_name].filter(Boolean).join(' ').slice(0, 40), photo: /^https:\/\/([\w-]+\.)*(t\.me|telegram\.org)\//.test(t.photo_url || '') ? t.photo_url : '', ref: refOf(t.start) || refs.get(id) }); refs.delete(id); }
-        else if (GUEST) { const id = verify(d.old); u = id && eng.u[id] ? eng.u[id] : eng.login({ id: 'gast' + crypto.randomInt(1e9), name: 'Guest ' + crypto.randomInt(1000) }); if (!PROD && !eng.admins.includes(u.id)) eng.admins.push(u.id); }
+        if (t) { const id = String(t.id); u = eng.login({ id, name: [t.first_name, t.last_name].filter(Boolean).join(' ').slice(0, 40), photo: /^https:\/\/([\w-]+\.)*(t\.me|telegram\.org)\//.test(t.photo_url || '') ? t.photo_url : '', ref: refOf(t.start) || refs.get(id), un: /^\w{3,32}$/.test(t.username || '') ? t.username : '' }); refs.delete(id); }
+        else if (GUEST) { const id = verify(d.old); u = id && eng.u[id] ? eng.u[id] : eng.login({ id: 'gast' + crypto.randomInt(1e9), name: 'Guest ' + crypto.randomInt(1000), un: 'guest_test' }); if (!PROD && !eng.admins.includes(u.id)) eng.admins.push(u.id); }
         else return send(res, 401, { err: 'Please open the app through the Telegram bot.' });
         return send(res, 200, { token: sign(u.id), boot: eng.boot(u), img: IMG, community: /^https:\/\/t\.me\//.test(env.COMMUNITY_URL || '') ? env.COMMUNITY_URL : '', link: botName ? `https://t.me/${botName}?start=ref_${u.id}` : '' });
       }
