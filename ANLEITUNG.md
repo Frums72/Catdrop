@@ -68,3 +68,11 @@ Einzelne Preise änderst du im Admin-Bereich. Die Box-Chancen passen sich automa
 
 - Trag im Admin-Bereich unter „NFT stock“ ein, welche Gifts du wirklich hast. Spieler können nur auszahlen, was im Lager liegt.
 - Anfragen stehen unter „NFT requests“. Verschicke das Gift selbst in Telegram und tippe dann auf „Sent“. „Return“ legt es zurück in den Rucksack.
+
+### Backpack-Konto verknüpfen
+
+1. @BotFather: `/mybots`, deinen Bot wählen, **Bot Settings**, **Business Mode** (oder **Secretary Mode**) einschalten.
+2. Im Konto @catdropbackpack: Einstellungen, **Telegram Business**, **Chatbots**, deinen Bot eintragen und nur das Ansehen von Gifts erlauben.
+3. Im Admin-Bereich steht dann „Linked“. Das Lager aktualisiert sich jede Minute von selbst.
+
+Heißt das Konto anders, leg bei Railway die Variable `BACKPACK` mit dem Nutzernamen an.

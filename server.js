@@ -102,20 +102,28 @@ for (const x of ['SIGTERM', 'SIGINT']) process.on(x, () => { try { eng.flush(); 
 process.on('unhandledRejection', e => console.error('Unerwartet:', e));
 
 /* ---------- Telegram-Bot ---------- */
-const tg = async (m, b = {}) => { const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${m}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(40000) }), j = await r.json(); if (!j.ok) throw new Error(`${m}: ${j.description}`); return j.result; };
+const TG = env.TG_API || 'https://api.telegram.org', tg = async (m, b = {}) => { const r = await fetch(`${TG}/bot${TOKEN}/${m}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(40000) }), j = await r.json(); if (!j.ok) throw new Error(`${m}: ${j.description}`); return j.result; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// Backpack: nur dieses eine Konto darf sich als Lager verbinden (jeder könnte den Bot sonst mit seinem Konto verknüpfen)
+const BP = (env.BACKPACK || 'catdropbackpack').replace('@', '').toLowerCase(); let bpBusy = 0;
+const bpSync = async () => {
+  const c = eng.g.bp; if (!c?.on || bpBusy) return; bpBusy = 1;
+  try { const names = []; let offset = ''; for (let i = 0; i < 50; i++) { const r = await tg('getBusinessAccountGifts', { business_connection_id: c.id, offset, limit: 100 }); for (const x of r.gifts || []) if (x.type === 'unique' && x.can_be_transferred && !(x.next_transfer_date > Date.now() / 1000)) names.push(x.gift.base_name); if (!(offset = r.next_offset)) break; } if (eng.g.bp?.id === c.id && eng.g.bp.on) eng.setBp({ ...eng.g.bp, at: Date.now(), err: '' }, names); }
+  catch (e) { const m = String(e.message).replaceAll(TOKEN, '***').slice(0, 160); console.error('Backpack:', m); if (eng.g.bp?.id === c.id) eng.setBp({ ...eng.g.bp, err: m }); } finally { bpBusy = 0; }
+};
+const bpLink = c => { if ((c.user?.username || '').toLowerCase() !== BP) return console.log('Fremdes Konto wollte sich als Backpack verbinden, abgelehnt'); if (!c.is_enabled) { if (eng.g.bp?.id === c.id) eng.setBp({ ...eng.g.bp, on: false }); return; } eng.setBp({ id: c.id, un: c.user.username, on: true, at: 0, err: '' }); console.log('Backpack verbunden: @' + c.user.username); bpSync(); };
 async function bot() {
   while (!botName) try { botName = (await tg('getMe')).username; } catch (e) { console.error('Bot startet nicht. Stimmt BOT_TOKEN?', e.message); await wait(15000); }
   console.log('Bot verbunden: @' + botName);
   if (URL_) await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Spielen', web_app: { url: URL_ } } }).catch(e => console.error(e.message)); else console.error('APP_URL fehlt: In Railway unter Networking eine Domain erzeugen.');
   await tg('deleteWebhook').catch(() => {});
   for (let off = 0; ;) try {
-    for (const x of await tg('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message'] })) {
-      off = x.update_id + 1; const m = x.message; if (m?.chat?.type !== 'private' || !m.text) continue;
+    for (const x of await tg('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message', 'business_connection'] })) {
+      off = x.update_id + 1; if (x.business_connection) { bpLink(x.business_connection); continue; } const m = x.message; if (m?.chat?.type !== 'private' || !m.text) continue;
       const id = String(m.from.id), r = refOf(m.text.split(' ')[1]); if (r && r !== id && !eng.u[id]) { refs.set(id, r); if (refs.size > 1e5) refs.delete(refs.keys().next().value); }
       const text = m.text.startsWith('/id') ? `Deine Telegram-ID: ${id}` : 'Willkommen bei Catdrop! Tippe auf den Knopf, um die App zu öffnen.\n\nAb 18 Jahren. Gespielt wird mit Spielguthaben ohne echten Wert.';
       await tg('sendMessage', { chat_id: m.chat.id, text, ...(URL_ ? { reply_markup: { inline_keyboard: [[{ text: 'App öffnen', web_app: { url: URL_ } }]] } } : {}) }).catch(e => console.error(e.message));
     }
   } catch (e) { console.error('Bot:', String(e.message).replaceAll(TOKEN, '***')); await wait(4000); }
 }
-if (TOKEN) bot(); else console.log('Kein BOT_TOKEN gesetzt, der Bot ist aus.');
+if (TOKEN) { setInterval(bpSync, 60000); setTimeout(bpSync, 5000); bot(); } else console.log('Kein BOT_TOKEN gesetzt, der Bot ist aus.');
