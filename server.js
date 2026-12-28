@@ -35,7 +35,7 @@ const SECRET = row.v;
 
 /* ---------- Live-Verbindungen ---------- */
 const streams = new Map();
-const emit = (uid, ev, data) => { if (ev === '#chan') { setTimeout(() => chanPost(data), 0); return; } const s = JSON.stringify({ ev, data }) + '\n'; if (uid) streams.get(uid)?.forEach(r => r.write(s)); else for (const set of streams.values()) set.forEach(r => { if (r.writableLength < 1e6) r.write(s); else r.destroy(); }); };
+const emit = (uid, ev, data) => { if (ev === '#chan' || ev === '#fb') { setTimeout(() => (ev === '#fb' ? fbSend : chanPost)(data), 0); return; } const s = JSON.stringify({ ev, data }) + '\n'; if (uid) streams.get(uid)?.forEach(r => r.write(s)); else for (const set of streams.values()) set.forEach(r => { if (r.writableLength < 1e6) r.write(s); else r.destroy(); }); };
 const eng = new Engine({ store, emit, log: l => logs.push(l), bots: env.TEST_BOTS ? env.TEST_BOTS === '1' : GUEST, admins: (env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean) });
 setInterval(() => { try { eng.tick(); } catch (e) { console.error('tick', e); } }, 100);
 setInterval(() => { for (const s of streams.values()) s.forEach(r => r.write('\n')); }, 20000);
@@ -56,9 +56,7 @@ const refOf = s => /^ref_(\d{1,20})$/.exec(s || '')?.[1];
 
 /* ---------- Webserver ---------- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-// Verbindungsserver der TON-Wallets (offizielle Liste), nur dorthin darf die App Daten schicken
-const BR = 'config.ton.org s.ton-connect.io raw.githubusercontent.com api-node.bybit.com api.defiway.com bridge.mirai.app bridge.stower.money bridge.tonapi.io bridge.uxuy.me bridge.wallet.coffee.agency bridge.dewallet.pro blitzwallet.cfd connect.token.im connect.ton.org connect.tonhubapi.com dapp.gateio.services go-bridge.tomo.inc sse-bridge.hot-labs.org tc.architecton.su tc.nicegram.app ton-bridge.safepal.com ton-connect-bridge.bgwapi.io ton-connect-bridge.echooo.link ton-connect.mytokenpocket.vip tonbridge.telegram.org tonconnectbridge.mytonwallet.org wallet.binance.com walletbot.me web3-bridge.kolo.in web3.okx.com www.okx.com'.split(' ').map(h => 'https://' + h).join(' ');
-const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': `default-src 'self'; font-src 'self' data:; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ${BR}; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org` };
+const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': `default-src 'self'; font-src 'self' data:; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org` };
 const imgs = d => { const o = {}; try { for (const f of fs.readdirSync(path.join(PUB, 'img', d))) { const m = /^([a-z0-9-]+)\.(webp|png|jpg)$/.exec(f); if (m) o[m[1]] = `img/${d}/${f}`; } } catch {} return o; };
 const IMG = { gifts: imgs('gifts'), boxes: imgs('boxes') };
 const send = (res, c, o) => { res.writeHead(c, { ...HEAD, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
@@ -71,7 +69,6 @@ const srv = http.createServer(async (req, res) => {
   try {
     const p = new URL(req.url, 'http://x').pathname;
     if (p === '/health') return send(res, 200, { ok: 1 });
-    if (p === '/tonconnect-manifest.json') { const u = URL_ || `http://localhost:${PORT}`; res.writeHead(200, { ...HEAD, 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); return res.end(JSON.stringify({ url: u, name: 'Catdrop', iconUrl: u + '/img/icon.png' })); }
     if (p.startsWith('/api/')) {
       if (req.method !== 'POST') return send(res, 405, { err: 'POST only' });
       const d = await body(req);
@@ -123,19 +120,8 @@ let pi = 0, pe = 0; const tried = new Map(), PK = Object.keys(GIFTS), priceLoop 
 };
 if (PROD || env.PRICE_URL) setTimeout(priceLoop, 3000);
 
-// Backpack: nur dieses eine Konto darf sich als Lager verbinden (jeder könnte den Bot sonst mit seinem Konto verknüpfen)
-const BP = (env.BACKPACK || 'catdropbackpack').replace('@', '').toLowerCase(); let bpBusy = 0;
-const bpSync = async () => {
-  const c = eng.g.bp; if (!c?.on || bpBusy) return; bpBusy = 1;
-  try { const names = []; let offset = ''; for (let i = 0; i < 50; i++) { const r = c.uid ? await tg('getUserGifts', { user_id: +c.uid, exclude_from_blockchain: true, offset, limit: 100 }) : await tg('getBusinessAccountGifts', { business_connection_id: c.id, offset, limit: 100 }); for (const x of r.gifts || []) if (x.type === 'unique' && (c.uid || x.can_be_transferred) && !(x.next_transfer_date > Date.now() / 1000)) names.push(x.gift.base_name); if (!(offset = r.next_offset)) break; } if (eng.g.bp?.id === c.id && eng.g.bp.on) { if (!eng.g.bp.at) console.log(`Backpack gelesen: ${names.length} Gifts`); eng.setBp({ ...eng.g.bp, at: Date.now(), err: '' }, names); } }
-  catch (e) { const m = String(e.message).replaceAll(TOKEN, '***').slice(0, 160); console.error('Backpack:', m); if (eng.g.bp?.id === c.id) eng.setBp({ ...eng.g.bp, err: m }); } finally { bpBusy = 0; }
-};
-// Ohne Telegram Premium: die sichtbaren Geschenke auf dem Profil lesen. Der Name muss zu BACKPACK passen, Telegram liefert ihn fälschungssicher mit.
-const bpUser = (id, un) => { if (String(un || '').toLowerCase() !== BP) return false; eng.setBp({ id: 'u' + id, uid: String(id), un, on: true, at: 0, err: '' }); console.log('Backpack verbunden (Profil): @' + un); bpSync(); return true; };
-const bpAuto = () => { if (eng.g.bp && eng.g.bp.un.toLowerCase() !== BP) eng.setBp(null); if (!eng.g.bp?.on) for (const id of eng.admins) if (eng.u[id] && bpUser(id, eng.u[id].un)) break; };
-const bpLink = c => { if ((c.user?.username || '').toLowerCase() !== BP) return console.log('Fremdes Konto wollte sich als Backpack verbinden, abgelehnt'); if (!c.is_enabled) { if (eng.g.bp?.id === c.id) eng.setBp({ ...eng.g.bp, on: false }); return; } eng.setBp({ id: c.id, un: c.user.username, on: true, at: 0, err: '' }); console.log('Backpack verbunden: @' + c.user.username); bpSync(); };
 /* ---------- Automatische Beiträge im Kanal ---------- */
-const SHARE = '🎁 Join me on Catdrop!\n\nOpen boxes, play the daily mini game and collect Telegram gifts.\n\n18+', he = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), NOTE = '\n\n<i>18+ · Test phase: prizes are play items without real value.</i>';
+const SHARE = '🎁 Join me on Catdrop!\n\nOpen boxes, play the daily mini game and build your collection. Everything runs on play balance.\n\n18+', he = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), NOTE = '\n\n<i>18+ · Test phase: prizes are play items without real value.</i>';
 const mask = s => [...String(s)].slice(0, 2).join('') + '***';
 const POSTS = {
   test: () => ['share', '👋 <b>Catdrop is connected.</b>\n\nNews, promo codes and giveaway results will appear here.'],
@@ -144,18 +130,20 @@ const POSTS = {
   code: x => ['share', `🎟 <b>New promo code</b>\n\n<code>${he(x.code)}</code>\n\nWorks ${x.max} times. Enter it in the Promo box.`]
 };
 let chQ = Promise.resolve(); const chanPost = x => { chQ = chQ.then(async () => { const c = eng.g.ch, m = POSTS[x.kind]; if (!c?.name || !m || !botName) return; const [pic, t] = m(x); let err = ''; try { await tg('sendPhoto', { chat_id: '@' + c.name, photo: `${URL_}/img/${pic}.jpg?v=1`, caption: t + (x.kind === 'test' ? '' : NOTE), parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Open Catdrop', url: refLink() }]] } }); } catch (e) { err = String(e.message).replaceAll(TOKEN, '***').slice(0, 160); console.error('Kanal:', err); } if (eng.g.ch) { eng.g.ch.err = err; if (!err) eng.g.ch.at = Date.now(); eng.touch(); } await wait(3000); }); };
+// Feedback: neue Meldungen an den Admin, Antworten an den Spieler
+const fbSend = async x => { const ids = x.to ? [x.to] : eng.admins; for (const id of ids) if (/^\d+$/.test(id)) await tg('sendMessage', { chat_id: +id, text: x.to ? `💬 The Catdrop team answered your feedback:\n\n${x.t}` : `📬 Neues Feedback (${{ bug: 'Fehler', idea: 'Idee', other: 'Sonstiges' }[x.k]}) von ${x.name}${x.un ? ' @' + x.un : ''}:\n\n${x.t}` }).catch(e => console.error('Feedback:', String(e.message).replaceAll(TOKEN, '***').slice(0, 120))); };
 async function bot() {
   while (!botName) try { const b = await tg('getMe'); botName = b.username; mainApp = !!b.has_main_web_app; } catch (e) { console.error('Bot startet nicht. Stimmt BOT_TOKEN?', e.message); await wait(15000); }
   console.log('Bot verbunden: @' + botName);
   if (URL_) await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Spielen', web_app: { url: URL_ } } }).catch(e => console.error(e.message)); else console.error('APP_URL fehlt: In Railway unter Networking eine Domain erzeugen.');
   await tg('deleteWebhook').catch(() => {});
   for (let off = 0; ;) try {
-    for (const x of await tg('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message', 'business_connection'] })) {
-      off = x.update_id + 1; if (x.business_connection) { bpLink(x.business_connection); continue; } const m = x.message; if (m?.chat?.type !== 'private' || !m.text) continue;
+    for (const x of await tg('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message'] })) {
+      off = x.update_id + 1; const m = x.message; if (m?.chat?.type !== 'private' || !m.text) continue;
       const id = String(m.from.id), r = refOf(m.text.split(' ')[1]); if (r && r !== id && !eng.u[id]) { refs.set(id, r); if (refs.size > 1e5) refs.delete(refs.keys().next().value); }
-      const bk = m.text.startsWith('/backpack') && bpUser(id, m.from.username), text = bk ? 'Dieser Account ist jetzt der Backpack. Gelesen werden nur Geschenke, die auf dem Profil sichtbar sind.' : m.text.startsWith('/id') ? `Deine Telegram-ID: ${id}` : 'Willkommen bei Catdrop! Tippe auf den Knopf, um die App zu öffnen.\n\nAb 18 Jahren. Gespielt wird mit Spielguthaben ohne echten Wert.';
+      const text = m.text.startsWith('/id') ? `Deine Telegram-ID: ${id}` : 'Willkommen bei Catdrop! Tippe auf den Knopf, um die App zu öffnen.\n\nAb 18 Jahren. Gespielt wird mit Spielguthaben ohne echten Wert.';
       await tg('sendMessage', { chat_id: m.chat.id, text, ...(URL_ ? { reply_markup: { inline_keyboard: [[{ text: 'App öffnen', web_app: { url: URL_ } }]] } } : {}) }).catch(e => console.error(e.message));
     }
   } catch (e) { console.error('Bot:', String(e.message).replaceAll(TOKEN, '***')); await wait(4000); }
 }
-if (TOKEN) { setInterval(bpSync, 60000); setTimeout(() => { bpAuto(); bpSync(); }, 5000); bot(); } else console.log('Kein BOT_TOKEN gesetzt, der Bot ist aus.');
+if (TOKEN) bot(); else console.log('Kein BOT_TOKEN gesetzt, der Bot ist aus.');

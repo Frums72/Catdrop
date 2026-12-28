@@ -41,43 +41,39 @@ Die Preise kommen automatisch von Fragment, jede Kollektion etwa einmal pro Stun
 
 ## Wichtig
 - Lass in Railway nur **eine** Instanz laufen (Replicas: 1), sonst laufen die Spiele auseinander.
-- Die App läuft mit Spielguthaben. Echte Ein- und Auszahlungen sind nicht eingebaut.
 
 ## Promo-Codes für die Promo Box
 
 - Die Promo Box öffnet sich mit einem Code. Jeder Spieler kann jeden Code einmal nutzen.
-- Neue Codes legst du im Admin-Bereich unter „Promo codes" an: Code eintippen, Anzahl eintragen, „Create".
+- Neue Codes legst du im Admin-Bereich unter „Settings“, Karte „Promo codes" an: Code eintippen, Anzahl eintragen, „Create".
 - Der Knopf „Check our community for new codes" öffnet deinen Kanal, sobald du bei Railway die Variable `COMMUNITY_URL` anlegst (Beispiel: `https://t.me/deinkanal`).
 
-## Nichts ist gratis
+## Spielguthaben
 
-- Neue Spieler starten mit 0 GRAM und 0 Tickets. Selbst aufladen kann nur der Admin.
-- Testern gibst du Guthaben im Admin-Bereich unter „Newest players".
+- Alles läuft mit Spielguthaben ohne echten Wert. Es gibt keine Einzahlung, keine Auszahlung und keine Wallet.
+- Neue Spieler starten mit 100 GRAM und können sich einmal am Tag 25 GRAM holen. Beides änderst du im Admin-Bereich unter „Settings“, Karte „Play balance“. Mit 0 ist es aus.
 - Die Daily Box öffnet erst, wenn jemand am selben Tag für 5 GRAM gespielt hat (`freeNeed` in `public/engine.js`).
+
+## Shop
+
+- Der Shop verkauft jedes Gift gegen Spielguthaben. Jeden Tag gibt es drei Angebote mit 15 % Rabatt, pro Spieler je einmal.
+- Die Angebote wechseln von selbst um 0 Uhr UTC.
+
+## Admin-Bereich
+
+Profilbild oben links, ganz nach unten, „Admin“.
+
+- **Overview:** Spielerzahlen, Einsätze und wie viel jedes Spiel zurückzahlt.
+- **Players:** Spieler suchen und antippen. Dort gibst du Guthaben, Tickets oder Gifts, siehst den Verlauf und kannst sperren. Mit Minus davor ziehst du Guthaben ab.
+- **Feedback:** Nachrichten der Spieler lesen und beantworten. Neue kommen auch als Telegram-Nachricht zu dir, Antworten gehen über den Bot an den Spieler.
+- **Settings:** Startguthaben, Release-Event, Kanal, Promo-Codes, Preise.
 
 ## Release-Event
 
-- Start und Stopp im Admin-Bereich unter „Release event". Es läuft 12 Tage, ein neuer Tag beginnt um 0 Uhr UTC (1 Uhr deutscher Winterzeit).
+- Start und Stopp im Admin-Bereich unter „Settings“, Karte „Release event". Es läuft 12 Tage, ein neuer Tag beginnt um 0 Uhr UTC (1 Uhr deutscher Winterzeit).
 - Aufgaben und Belohnungen stehen in `public/engine.js` unter `EV`.
-
-## Wallet
-
-- „Connect wallet" verbindet TON-Wallets über TON Connect. Es wird nur die Adresse angezeigt, Zahlungen sind nicht eingebaut.
-
-## NFT-Auszahlung (Testmodus)
-
-- Trag im Admin-Bereich unter „NFT stock“ ein, welche Gifts du wirklich hast. Spieler können nur auszahlen, was im Lager liegt.
-- Anfragen stehen unter „NFT requests“. Verschicke das Gift selbst in Telegram und tippe dann auf „Sent“. „Return“ legt es zurück in den Rucksack.
-
-### Backpack-Konto verknüpfen
-
-1. @BotFather: `/mybots`, deinen Bot wählen, **Bot Settings**, **Business Mode** (oder **Secretary Mode**) einschalten.
-2. Im Konto @catdropbackpack: Einstellungen, **Telegram Business**, **Chatbots**, deinen Bot eintragen und nur das Ansehen von Gifts erlauben.
-3. Im Admin-Bereich steht dann „Linked“. Das Lager aktualisiert sich jede Minute von selbst.
-
-Heißt das Konto anders, leg bei Railway die Variable `BACKPACK` mit dem Nutzernamen an.
 
 ## Kanal automatisch bespielen
 1. In deinem Kanal: Verwalten, Administratoren, Administrator hinzufügen, `catdropapp_bot`. Nur „Nachrichten posten" anlassen.
-2. In der App: Profilbild oben links, Admin, Karte „Channel". Kanalnamen eintragen, Save, dann „Send test post".
+2. In der App: Profilbild oben links, Admin, „Settings“, Karte „Channel". Kanalnamen eintragen, Save, dann „Send test post".
 3. Kommt der Beitrag an: „Turn on". Ab dann postet der Bot Release-Start, jeden neuen Tag, Giveaway-Gewinner und auf Wunsch neue Promo-Codes.
