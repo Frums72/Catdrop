@@ -76,3 +76,8 @@ Die Preise kommen automatisch von Fragment, jede Kollektion etwa einmal pro Stun
 3. Im Admin-Bereich steht dann „Linked“. Das Lager aktualisiert sich jede Minute von selbst.
 
 Heißt das Konto anders, leg bei Railway die Variable `BACKPACK` mit dem Nutzernamen an.
+
+## Kanal automatisch bespielen
+1. In deinem Kanal: Verwalten, Administratoren, Administrator hinzufügen, `catdropapp_bot`. Nur „Nachrichten posten" anlassen.
+2. In der App: Profilbild oben links, Admin, Karte „Channel". Kanalnamen eintragen, Save, dann „Send test post".
+3. Kommt der Beitrag an: „Turn on". Ab dann postet der Bot Release-Start, jeden neuen Tag, Giveaway-Gewinner und auf Wunsch neue Promo-Codes.

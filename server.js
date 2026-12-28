@@ -35,7 +35,7 @@ const SECRET = row.v;
 
 /* ---------- Live-Verbindungen ---------- */
 const streams = new Map();
-const emit = (uid, ev, data) => { const s = JSON.stringify({ ev, data }) + '\n'; if (uid) streams.get(uid)?.forEach(r => r.write(s)); else for (const set of streams.values()) set.forEach(r => { if (r.writableLength < 1e6) r.write(s); else r.destroy(); }); };
+const emit = (uid, ev, data) => { if (ev === '#chan') { setTimeout(() => chanPost(data), 0); return; } const s = JSON.stringify({ ev, data }) + '\n'; if (uid) streams.get(uid)?.forEach(r => r.write(s)); else for (const set of streams.values()) set.forEach(r => { if (r.writableLength < 1e6) r.write(s); else r.destroy(); }); };
 const eng = new Engine({ store, emit, log: l => logs.push(l), bots: env.TEST_BOTS ? env.TEST_BOTS === '1' : GUEST, admins: (env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean) });
 setInterval(() => { try { eng.tick(); } catch (e) { console.error('tick', e); } }, 100);
 setInterval(() => { for (const s of streams.values()) s.forEach(r => r.write('\n')); }, 20000);
@@ -65,7 +65,7 @@ const send = (res, c, o) => { res.writeHead(c, { ...HEAD, 'Content-Type': 'appli
 const body = req => new Promise((ok, bad) => { let s = ''; req.on('data', c => { s += c; if (s.length > 2e4) { bad(new Oops('Too large')); req.destroy(); } }); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch { bad(new Oops('Invalid request')); } }); req.on('error', bad); });
 const buckets = new Map(), allow = (k, rate, max) => { const n = Date.now(), b = buckets.get(k) || { v: max, t: n }; b.v = Math.min(max, b.v + (n - b.t) / 1000 * rate); b.t = n; buckets.set(k, b); if (b.v < 1) return false; b.v--; return true; };
 setInterval(() => { const n = Date.now(); for (const [k, b] of buckets) if (n - b.t > 6e4) buckets.delete(k); }, 6e4);
-let botName = '';
+let botName = '', mainApp = false; const comm = () => /^https:\/\/t\.me\//.test(env.COMMUNITY_URL || '') ? env.COMMUNITY_URL : eng.g.ch?.name ? 'https://t.me/' + eng.g.ch.name : '', refLink = id => botName ? `https://t.me/${botName}?${mainApp ? 'startapp' : 'start'}=${id ? 'ref_' + id : 'channel'}` : '', shares = new Map();
 
 const srv = http.createServer(async (req, res) => {
   try {
@@ -81,13 +81,18 @@ const srv = http.createServer(async (req, res) => {
         if (t) { const id = String(t.id); u = eng.login({ id, name: [t.first_name, t.last_name].filter(Boolean).join(' ').slice(0, 40), photo: /^https:\/\/([\w-]+\.)*(t\.me|telegram\.org)\//.test(t.photo_url || '') ? t.photo_url : '', ref: refOf(t.start) || refs.get(id), un: /^\w{3,32}$/.test(t.username || '') ? t.username : '' }); refs.delete(id); }
         else if (GUEST) { const id = verify(d.old); u = id && eng.u[id] ? eng.u[id] : eng.login({ id: 'gast' + crypto.randomInt(1e9), name: 'Guest ' + crypto.randomInt(1000), un: 'guest_test' }); if (!PROD && !eng.admins.includes(u.id)) eng.admins.push(u.id); }
         else return send(res, 401, { err: 'Please open the app through the Telegram bot.' });
-        return send(res, 200, { token: sign(u.id), boot: eng.boot(u), img: IMG, community: /^https:\/\/t\.me\//.test(env.COMMUNITY_URL || '') ? env.COMMUNITY_URL : '', link: botName ? `https://t.me/${botName}?start=ref_${u.id}` : '' });
+        return send(res, 200, { token: sign(u.id), boot: eng.boot(u), img: IMG, community: comm(), link: refLink(u.id) });
       }
       const id = verify((req.headers.authorization || '').replace('Bearer ', '')); if (!id || !eng.u[id]) return send(res, 401, { err: 'Please reopen the app.' });
       if (p === '/api/stream') {
         const set = streams.get(id) || new Set(); if (set.size > 4) set.values().next().value.destroy();
         res.writeHead(200, { ...HEAD, 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' }); res.write(JSON.stringify({ ev: 'boot', data: eng.boot(eng.u[id]) }) + '\n');
         set.add(res); streams.set(id, set); res.on('close', () => { set.delete(res); if (!set.size && streams.get(id) === set) streams.delete(id); }); return;
+      }
+      if (p === '/api/share') { // Einladung mit Bild und Knopf vorbereiten, verschickt wird sie vom Spieler selbst
+        if (!botName || !URL_ || !allow('sh' + id, .2, 4)) return send(res, 200, { id: '' }); const o = shares.get(id); if (o && o.t > Date.now()) return send(res, 200, { id: o.id });
+        try { const r = await tg('savePreparedInlineMessage', { user_id: +id, allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, result: { type: 'photo', id: 'inv' + id, photo_url: URL_ + '/img/share.jpg?v=1', thumbnail_url: URL_ + '/img/share.jpg?v=1', photo_width: 1280, photo_height: 720, caption: SHARE, reply_markup: { inline_keyboard: [[{ text: 'Open Catdrop', url: refLink(id) }]] } } }); shares.set(id, { id: r.id, t: Math.min((r.expiration_date || 0) * 1000, Date.now() + 6e5) - 3e4 }); if (shares.size > 5000) shares.delete(shares.keys().next().value); return send(res, 200, { id: r.id }); }
+        catch (e) { console.error('Einladung:', String(e.message).replaceAll(TOKEN, '***').slice(0, 140)); return send(res, 200, { id: '' }); }
       }
       if (p === '/api/act') { if (!allow(id, 12, 25)) return send(res, 429, { err: 'Not so fast' }); return send(res, 200, eng.act(id, d.a, d.d)); }
       return send(res, 404, { err: 'Not found' });
@@ -126,8 +131,18 @@ const bpSync = async () => {
   catch (e) { const m = String(e.message).replaceAll(TOKEN, '***').slice(0, 160); console.error('Backpack:', m); if (eng.g.bp?.id === c.id) eng.setBp({ ...eng.g.bp, err: m }); } finally { bpBusy = 0; }
 };
 const bpLink = c => { if ((c.user?.username || '').toLowerCase() !== BP) return console.log('Fremdes Konto wollte sich als Backpack verbinden, abgelehnt'); if (!c.is_enabled) { if (eng.g.bp?.id === c.id) eng.setBp({ ...eng.g.bp, on: false }); return; } eng.setBp({ id: c.id, un: c.user.username, on: true, at: 0, err: '' }); console.log('Backpack verbunden: @' + c.user.username); bpSync(); };
+/* ---------- Automatische Beiträge im Kanal ---------- */
+const SHARE = '🎁 Join me on Catdrop!\n\nOpen boxes, play the daily mini game and collect Telegram gifts.\n\n18+', he = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), NOTE = '\n\n<i>18+ · Test phase: prizes are play items without real value.</i>';
+const mask = s => [...String(s)].slice(0, 2).join('') + '***';
+const POSTS = {
+  test: () => ['share', '👋 <b>Catdrop is connected.</b>\n\nNews, promo codes and giveaway results will appear here.'],
+  ev: x => x.d ? ['release', `🌙 <b>Release road: day ${x.d + 1} of 12</b>\n\nMini game of the day: <b>${he(x.game)}</b>\nFinish 3 tasks and open your gift before midnight (UTC).`] : ['release', `🚀 <b>The Catdrop Release has started!</b>\n\n12 days, 12 gifts, one big vault. First mini game: <b>${he(x.game)}</b>\n\n🐾 Collect paws, they are your tickets for the Release Giveaway.`],
+  give: x => ['give', `🏆 <b>${he(x.name)}: the winners are drawn!</b>\n\n${x.wins.map(w => `• ${he(mask(w.name))}: ${he(w.g)}`).join('\n')}${x.n > x.wins.length ? `\n… and ${x.n - x.wins.length} more` : ''}`],
+  code: x => ['share', `🎟 <b>New promo code</b>\n\n<code>${he(x.code)}</code>\n\nWorks ${x.max} times. Enter it in the Promo box.`]
+};
+let chQ = Promise.resolve(); const chanPost = x => { chQ = chQ.then(async () => { const c = eng.g.ch, m = POSTS[x.kind]; if (!c?.name || !m || !botName) return; const [pic, t] = m(x); let err = ''; try { await tg('sendPhoto', { chat_id: '@' + c.name, photo: `${URL_}/img/${pic}.jpg?v=1`, caption: t + (x.kind === 'test' ? '' : NOTE), parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Open Catdrop', url: refLink() }]] } }); } catch (e) { err = String(e.message).replaceAll(TOKEN, '***').slice(0, 160); console.error('Kanal:', err); } if (eng.g.ch) { eng.g.ch.err = err; if (!err) eng.g.ch.at = Date.now(); eng.touch(); } await wait(3000); }); };
 async function bot() {
-  while (!botName) try { botName = (await tg('getMe')).username; } catch (e) { console.error('Bot startet nicht. Stimmt BOT_TOKEN?', e.message); await wait(15000); }
+  while (!botName) try { const b = await tg('getMe'); botName = b.username; mainApp = !!b.has_main_web_app; } catch (e) { console.error('Bot startet nicht. Stimmt BOT_TOKEN?', e.message); await wait(15000); }
   console.log('Bot verbunden: @' + botName);
   if (URL_) await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Spielen', web_app: { url: URL_ } } }).catch(e => console.error(e.message)); else console.error('APP_URL fehlt: In Railway unter Networking eine Domain erzeugen.');
   await tg('deleteWebhook').catch(() => {});
