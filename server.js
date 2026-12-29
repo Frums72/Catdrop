@@ -55,8 +55,10 @@ const refs = new Map(); // wer über wessen Link kam, bis zum ersten Öffnen
 const refOf = s => /^ref_(\d{1,20})$/.exec(s || '')?.[1];
 
 /* ---------- Webserver ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': `default-src 'self'; font-src 'self' data:; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org` };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
+// Nur diese Adressen braucht TON Connect, um eine Wallet zu verbinden
+const BRIDGES = [...new Set(JSON.parse(fs.readFileSync(path.join(PUB, 'ton/wallets.json'))).flatMap(w => w.bridge).filter(b => b.url).map(b => new URL(b.url).origin))].join(' ');
+const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': `default-src 'self'; font-src 'self' data:; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://s.ton-connect.io ${BRIDGES}; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org` };
 const imgs = d => { const o = {}; try { for (const f of fs.readdirSync(path.join(PUB, 'img', d))) { const m = /^([a-z0-9-]+)\.(webp|png|jpg)$/.exec(f); if (m) o[m[1]] = `img/${d}/${f}`; } } catch {} return o; };
 const IMG = { gifts: imgs('gifts'), boxes: imgs('boxes') };
 const send = (res, c, o) => { res.writeHead(c, { ...HEAD, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
@@ -69,6 +71,9 @@ const srv = http.createServer(async (req, res) => {
   try {
     const p = new URL(req.url, 'http://x').pathname;
     if (p === '/health') return send(res, 200, { ok: 1 });
+    if (p === '/ton/manifest.json') { // Name und Bild, die die Wallet beim Verbinden anzeigt
+      const u = URL_ || 'http://' + req.headers.host; res.writeHead(200, { ...HEAD, 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=300' }); return res.end(JSON.stringify({ url: u, name: 'Catdrop', iconUrl: u + '/img/icon.png' }));
+    }
     if (p.startsWith('/api/')) {
       if (req.method !== 'POST') return send(res, 405, { err: 'POST only' });
       const d = await body(req);

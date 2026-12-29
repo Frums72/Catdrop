@@ -70,6 +70,12 @@ Alles ab hier gilt, solange die Spiele offen sind (so ist es eingestellt).
 - Neue Spieler starten mit 100 GRAM und können sich einmal am Tag 25 GRAM holen. Beides änderst du im Admin-Bereich unter „Settings“, Karte „Play balance“. Mit 0 ist es aus.
 - Die Daily Box öffnet erst, wenn jemand am selben Tag für 5 GRAM gespielt hat (`freeNeed` in `public/engine.js`).
 
+## Demo der Einzahlung (nur Tester)
+
+- Zu sehen unter „Refill“, aber nur für Admins und Tester. Tester machst du im Admin-Bereich unter „Players“: Spieler antippen, „Make tester“.
+- Die Wallet wird über TON Connect wirklich verbunden, aber nur gelesen. Der Code fordert nie eine Zahlung an und speichert keine Adresse auf dem Server.
+- „Start demo deposit“ spielt den Ablauf nur vor und schreibt Spielguthaben gut, höchstens 20-mal am Tag.
+
 ## Shop
 
 - Der Shop verkauft jedes Gift gegen Spielguthaben. Jeden Tag gibt es drei Angebote mit 15 % Rabatt, pro Spieler je einmal.
