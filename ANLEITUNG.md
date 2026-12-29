@@ -48,6 +48,22 @@ Die Preise kommen automatisch von Fragment, jede Kollektion etwa einmal pro Stun
 - Neue Codes legst du im Admin-Bereich unter „Settings“, Karte „Promo codes" an: Code eintippen, Anzahl eintragen, „Create".
 - Der Knopf „Check our community for new codes" öffnet deinen Kanal, sobald du bei Railway die Variable `COMMUNITY_URL` anlegst (Beispiel: `https://t.me/deinkanal`).
 
+## Gift-Shop (offen) oder Spiele (aus)
+
+- Umschalten: Profilbild, „Admin“, „Shop“, Karte „What is open?“. Es ist immer nur eins von beiden offen.
+- **Gift-Shop:** Spieler sehen nur deine Gifts mit Festpreis in GRAM. Alle Spiele sind auch auf dem Server gesperrt.
+- Bezahlt wird direkt in Telegram. Catdrop nimmt kein Geld an und speichert keine Wallet.
+
+### Ein Gift verkaufen
+1. In Telegram: dein Profil, Gifts, Gift antippen, verkaufen, Preis in GRAM eingeben.
+2. Beim Gift den Link kopieren (`t.me/nft/…`).
+3. In Catdrop: Admin, Shop, „Add a gift“. Link und denselben Preis eintragen. Gleicher Link mit neuem Preis ändert den Preis.
+4. Hat das Gift einen neuen Besitzer, verschwindet es von selbst aus dem Shop und der Bot schreibt dir.
+
+Vorher einmal „Seller details“ ausfüllen (Name, Adresse, Kontakt). Ohne diese Angaben zeigt der Shop keine Gifts.
+
+Alles ab hier gilt nur, wenn die Spiele offen sind.
+
 ## Spielguthaben
 
 - Alles läuft mit Spielguthaben ohne echten Wert. Es gibt keine Einzahlung, keine Auszahlung und keine Wallet.

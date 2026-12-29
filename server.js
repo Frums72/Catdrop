@@ -88,7 +88,7 @@ const srv = http.createServer(async (req, res) => {
       }
       if (p === '/api/share') { // Einladung mit Bild und Knopf vorbereiten, verschickt wird sie vom Spieler selbst
         if (!botName || !URL_ || !allow('sh' + id, .2, 4)) return send(res, 200, { id: '' }); const o = shares.get(id); if (o && o.t > Date.now()) return send(res, 200, { id: o.id });
-        try { const r = await tg('savePreparedInlineMessage', { user_id: +id, allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, result: { type: 'photo', id: 'inv' + id, photo_url: URL_ + '/img/share.jpg?v=1', thumbnail_url: URL_ + '/img/share.jpg?v=1', photo_width: 1280, photo_height: 720, caption: SHARE, reply_markup: { inline_keyboard: [[{ text: 'Open Catdrop', url: refLink(id) }]] } } }); shares.set(id, { id: r.id, t: Math.min((r.expiration_date || 0) * 1000, Date.now() + 6e5) - 3e4 }); if (shares.size > 5000) shares.delete(shares.keys().next().value); return send(res, 200, { id: r.id }); }
+        try { const r = await tg('savePreparedInlineMessage', { user_id: +id, allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, result: { type: 'photo', id: 'inv' + id, photo_url: `${URL_}/img/${eng.shopOn() ? 'shop' : 'share'}.jpg?v=1`, thumbnail_url: `${URL_}/img/${eng.shopOn() ? 'shop' : 'share'}.jpg?v=1`, photo_width: 1280, photo_height: 720, caption: SHARE(), reply_markup: { inline_keyboard: [[{ text: 'Open Catdrop', url: refLink(id) }]] } } }); shares.set(id, { id: r.id, t: Math.min((r.expiration_date || 0) * 1000, Date.now() + 6e5) - 3e4 }); if (shares.size > 5000) shares.delete(shares.keys().next().value); return send(res, 200, { id: r.id }); }
         catch (e) { console.error('Einladung:', String(e.message).replaceAll(TOKEN, '***').slice(0, 140)); return send(res, 200, { id: '' }); }
       }
       if (p === '/api/act') { if (!allow(id, 12, 25)) return send(res, 429, { err: 'Not so fast' }); return send(res, 200, eng.act(id, d.a, d.d)); }
@@ -104,6 +104,7 @@ for (const x of ['SIGTERM', 'SIGINT']) process.on(x, () => { try { eng.flush(); 
 process.on('unhandledRejection', e => console.error('Unerwartet:', e));
 
 /* ---------- Telegram-Bot ---------- */
+const clean = e => String(e.message).replaceAll(TOKEN || '\0', '***').slice(0, 160);
 const TG = env.TG_API || 'https://api.telegram.org', tg = async (m, b = {}) => { const r = await fetch(`${TG}/bot${TOKEN}/${m}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(40000) }), j = await r.json(); if (!j.ok) throw new Error(`${m}: ${j.description}`); return j.result; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- Live-Preise vom offiziellen Marktplatz Fragment ----------
@@ -120,8 +121,16 @@ let pi = 0, pe = 0; const tried = new Map(), PK = Object.keys(GIFTS), priceLoop 
 };
 if (PROD || env.PRICE_URL) setTimeout(priceLoop, 3000);
 
+/* ---------- Shop: schaut auf der öffentlichen Gift-Seite, ob ein Gift noch dem Verkäufer gehört ---------- */
+export const readOwner = h => { const m = /Owner\s*<\/\w+>\s*<(\w+)[^>]*>([\s\S]*?)<\/\1>/i.exec(h); return m ? m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; };
+let oe = 0; const ownLoop = async () => { let ms = 20000; const x = eng.shopOn() ? eng.g.real.reduce((a, b) => !a || (b.chk || 0) < (a.chk || 0) ? b : a, null) : null; if (x && Date.now() - (x.chk || 0) > (env.NFT_URL ? 900 : 3e5)) try {
+  const r = await fetch(`${env.NFT_URL || 'https://t.me/nft'}/${GIFTS[x.g].n.replace(/[^A-Za-z0-9]/g, '')}-${x.n}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('Status ' + r.status); const o = readOwner(await r.text()); if (!o) { x.chk = Date.now(); throw new Error('kein Besitzer lesbar'); } oe = 0;
+  const s = eng.owner(x.i, o); if (s) for (const a of eng.admins) if (/^\d+$/.test(a)) await tg('sendMessage', { chat_id: +a, text: `🛒 ${GIFTS[s.g].n} #${s.n} hat einen neuen Besitzer und ist aus dem Shop raus. Schau in deiner Telegram-Wallet, ob die ${s.p / 1000} GRAM da sind.` }).catch(e => console.error('Shop:', clean(e)));
+} catch (e) { if (++oe === 1 || oe % 50 === 0) console.error('Shop:', clean(e)); ms = Math.min(6e5, 20000 * oe); } setTimeout(ownLoop, env.NFT_URL ? 500 : ms); };
+if (PROD || env.NFT_URL) setTimeout(ownLoop, 5000);
+
 /* ---------- Automatische Beiträge im Kanal ---------- */
-const SHARE = '🎁 Join me on Catdrop!\n\nOpen boxes, play the daily mini game and build your collection. Everything runs on play balance.\n\n18+', he = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), NOTE = '\n\n<i>18+ · Test phase: prizes are play items without real value.</i>';
+const SHARE = () => eng.shopOn() ? '🎁 Join me on Catdrop!\n\nTelegram gifts at a fixed price in GRAM.\n\n18+' : '🎁 Join me on Catdrop!\n\nOpen boxes, play the daily mini game and build your collection. Everything runs on play balance.\n\n18+', he = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), NOTE = '\n\n<i>18+ · Test phase: prizes are play items without real value.</i>';
 const mask = s => [...String(s)].slice(0, 2).join('') + '***';
 const POSTS = {
   test: () => ['share', '👋 <b>Catdrop is connected.</b>\n\nNews, promo codes and giveaway results will appear here.'],
@@ -129,19 +138,19 @@ const POSTS = {
   give: x => ['give', `🏆 <b>${he(x.name)}: the winners are drawn!</b>\n\n${x.wins.map(w => `• ${he(mask(w.name))}: ${he(w.g)}`).join('\n')}${x.n > x.wins.length ? `\n… and ${x.n - x.wins.length} more` : ''}`],
   code: x => ['share', `🎟 <b>New promo code</b>\n\n<code>${he(x.code)}</code>\n\nWorks ${x.max} times. Enter it in the Promo box.`]
 };
-let chQ = Promise.resolve(); const chanPost = x => { chQ = chQ.then(async () => { const c = eng.g.ch, m = POSTS[x.kind]; if (!c?.name || !m || !botName) return; const [pic, t] = m(x); let err = ''; try { await tg('sendPhoto', { chat_id: '@' + c.name, photo: `${URL_}/img/${pic}.jpg?v=1`, caption: t + (x.kind === 'test' ? '' : NOTE), parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Open Catdrop', url: refLink() }]] } }); } catch (e) { err = String(e.message).replaceAll(TOKEN, '***').slice(0, 160); console.error('Kanal:', err); } if (eng.g.ch) { eng.g.ch.err = err; if (!err) eng.g.ch.at = Date.now(); eng.touch(); } await wait(3000); }); };
+let chQ = Promise.resolve(); const chanPost = x => { chQ = chQ.then(async () => { const c = eng.g.ch, m = POSTS[x.kind]; if (!c?.name || !m || !botName) return; const [pic, t] = m(x); let err = ''; try { await tg('sendPhoto', { chat_id: '@' + c.name, photo: `${URL_}/img/${pic}.jpg?v=1`, caption: t + (x.kind === 'test' || eng.shopOn() ? '' : NOTE), parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Open Catdrop', url: refLink() }]] } }); } catch (e) { err = String(e.message).replaceAll(TOKEN, '***').slice(0, 160); console.error('Kanal:', err); } if (eng.g.ch) { eng.g.ch.err = err; if (!err) eng.g.ch.at = Date.now(); eng.touch(); } await wait(3000); }); };
 // Feedback: neue Meldungen an den Admin, Antworten an den Spieler
 const fbSend = async x => { const ids = x.to ? [x.to] : eng.admins; for (const id of ids) if (/^\d+$/.test(id)) await tg('sendMessage', { chat_id: +id, text: x.to ? `💬 The Catdrop team answered your feedback:\n\n${x.t}` : `📬 Neues Feedback (${{ bug: 'Fehler', idea: 'Idee', other: 'Sonstiges' }[x.k]}) von ${x.name}${x.un ? ' @' + x.un : ''}:\n\n${x.t}` }).catch(e => console.error('Feedback:', String(e.message).replaceAll(TOKEN, '***').slice(0, 120))); };
 async function bot() {
   while (!botName) try { const b = await tg('getMe'); botName = b.username; mainApp = !!b.has_main_web_app; } catch (e) { console.error('Bot startet nicht. Stimmt BOT_TOKEN?', e.message); await wait(15000); }
   console.log('Bot verbunden: @' + botName);
-  if (URL_) await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Spielen', web_app: { url: URL_ } } }).catch(e => console.error(e.message)); else console.error('APP_URL fehlt: In Railway unter Networking eine Domain erzeugen.');
+  if (URL_) await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Öffnen', web_app: { url: URL_ } } }).catch(e => console.error(e.message)); else console.error('APP_URL fehlt: In Railway unter Networking eine Domain erzeugen.');
   await tg('deleteWebhook').catch(() => {});
   for (let off = 0; ;) try {
     for (const x of await tg('getUpdates', { offset: off, timeout: 25, allowed_updates: ['message'] })) {
       off = x.update_id + 1; const m = x.message; if (m?.chat?.type !== 'private' || !m.text) continue;
       const id = String(m.from.id), r = refOf(m.text.split(' ')[1]); if (r && r !== id && !eng.u[id]) { refs.set(id, r); if (refs.size > 1e5) refs.delete(refs.keys().next().value); }
-      const text = m.text.startsWith('/id') ? `Deine Telegram-ID: ${id}` : 'Willkommen bei Catdrop! Tippe auf den Knopf, um die App zu öffnen.\n\nAb 18 Jahren. Gespielt wird mit Spielguthaben ohne echten Wert.';
+      const text = m.text.startsWith('/id') ? `Deine Telegram-ID: ${id}` : eng.shopOn() ? 'Willkommen bei Catdrop! Tippe auf den Knopf, um den Gift-Shop zu öffnen.\n\nAb 18 Jahren.' : 'Willkommen bei Catdrop! Tippe auf den Knopf, um die App zu öffnen.\n\nAb 18 Jahren. Gespielt wird mit Spielguthaben ohne echten Wert.';
       await tg('sendMessage', { chat_id: m.chat.id, text, ...(URL_ ? { reply_markup: { inline_keyboard: [[{ text: 'App öffnen', web_app: { url: URL_ } }]] } } : {}) }).catch(e => console.error(e.message));
     }
   } catch (e) { console.error('Bot:', String(e.message).replaceAll(TOKEN, '***')); await wait(4000); }
