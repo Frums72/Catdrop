@@ -48,7 +48,7 @@ Die Preise kommen automatisch von Fragment, jede Kollektion etwa einmal pro Stun
 - Neue Codes legst du im Admin-Bereich unter „Settings“, Karte „Promo codes" an: Code eintippen, Anzahl eintragen, „Create".
 - Der Knopf „Check our community for new codes" öffnet deinen Kanal, sobald du bei Railway die Variable `COMMUNITY_URL` anlegst (Beispiel: `https://t.me/deinkanal`).
 
-## Gift-Shop (offen) oder Spiele (aus)
+## Spiele (offen) oder Gift-Shop (zu)
 
 - Umschalten: Profilbild, „Admin“, „Shop“, Karte „What is open?“. Es ist immer nur eins von beiden offen.
 - **Gift-Shop:** Spieler sehen nur deine Gifts mit Festpreis in GRAM. Alle Spiele sind auch auf dem Server gesperrt.
@@ -62,7 +62,7 @@ Die Preise kommen automatisch von Fragment, jede Kollektion etwa einmal pro Stun
 
 Vorher einmal „Seller details“ ausfüllen (Name, Adresse, Kontakt). Ohne diese Angaben zeigt der Shop keine Gifts.
 
-Alles ab hier gilt nur, wenn die Spiele offen sind.
+Alles ab hier gilt, solange die Spiele offen sind (so ist es eingestellt).
 
 ## Spielguthaben
 
